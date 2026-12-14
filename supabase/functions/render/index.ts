@@ -26,6 +26,8 @@ const DEFAULT_PLANS: Record<string, { credits: number }> = {
   FREE: { credits: 15 }, CREATOR: { credits: 200 }, PRO: { credits: -1 },
   BETA_TESTER_UNLIMITED: { credits: -1 }, ADMIN: { credits: -1 },
 };
+// Secret(s) à ajouter pour brancher chaque moteur (affichés dans l'appli quand ils manquent)
+const NEEDS: Record<string, string> = { seedance: "ARK_API_KEY", kling: "KLING_ACCESS_KEY et KLING_SECRET_KEY", runway: "RUNWAY_API_KEY", google: "GEMINI_API_KEY" };
 const DEFAULT_COST: Record<string, number> = { seedance: 5, kling: 5, runway: 5, google: 5, voice: 1 };
 
 type Shot = { n: number; prompt: string; dur: number; ratio: string; refs: string[]; names: string[] };
@@ -241,13 +243,13 @@ Deno.serve(async (req) => {
   switch (body.action) {
     case "engines":
       return json({
-        engines: Object.values(ENGINES).map((a) => ({ id: a.id, name: a.name, ready: a.ready(), model: a.ready() ? a.model() : null, caps: a.caps() })),
-        voice: !!env("ELEVENLABS_API_KEY"), cost: costs,
+        engines: Object.values(ENGINES).map((a) => ({ id: a.id, name: a.name, ready: a.ready(), needs: NEEDS[a.id], model: a.ready() ? a.model() : null, caps: a.caps() })),
+        voice: !!env("ELEVENLABS_API_KEY"), voiceNeeds: "ELEVENLABS_API_KEY", cost: costs,
       });
 
     case "submit": {
       const a = ENGINES[String(body.engine)];
-      if (!a || !a.ready()) return json({ code: "engine", message: "Ce moteur n'est pas branché (clé absente)." }, 400);
+      if (!a || !a.ready()) return json({ code: "config", missing: a ? NEEDS[a.id] : "", message: a ? `Clé ${NEEDS[a.id]} manquante pour ${a.name}.` : "Moteur inconnu." }, 400);
       const chars = (await get("config/characters")) ?? {};
       const caps = a.caps();
       const shots: Shot[] = (Array.isArray(body.shots) ? body.shots : []).slice(0, 12).map((s: any, i: number) => {
@@ -310,7 +312,7 @@ Deno.serve(async (req) => {
     }
 
     case "voice": {
-      if (!env("ELEVENLABS_API_KEY")) return json({ code: "engine", message: "Voix studio non branchée (clé ElevenLabs absente)." }, 400);
+      if (!env("ELEVENLABS_API_KEY")) return json({ code: "config", missing: "ELEVENLABS_API_KEY", message: "Clé ELEVENLABS_API_KEY manquante pour la voix studio." }, 400);
       const voices = (await get("config/voices")) ?? {};
       const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 12).filter((l: any) => String(l?.text ?? "").trim());
       if (!lines.length) return json({ code: "bad_request", message: "Aucune réplique." }, 400);

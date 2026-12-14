@@ -26,7 +26,37 @@ La clé API Anthropic n'est **jamais** dans le navigateur : seul le serveur Supa
 
 ---
 
-## Mise en ligne, pas à pas (environ 20 minutes)
+## Activer la génération
+
+L'appli est déjà en ligne. Pour que les boutons **Créer**, **Générer**, **Variantes**, l'ID Prompt et le rendu vidéo produisent pour de vrai, branche le serveur une seule fois. Tout se fait depuis GitHub, sans terminal, et les clés ne sont jamais écrites dans le code.
+
+1. **Supabase** : crée un compte puis un projet gratuit sur [supabase.com](https://supabase.com). Son identifiant est la partie `xxxx` de son adresse `https://xxxx.supabase.co`.
+2. **Jeton Supabase** : ta photo de profil › **Account preferences › Access Tokens › Generate new token**. Copie-le.
+3. **Secrets GitHub** : dans ce dépôt, **Settings › Secrets and variables › Actions › New repository secret**, ajoute :
+
+   | Secret | Obligatoire | Sert à |
+   |---|---|---|
+   | `SUPABASE_PROJECT_REF` | oui | identifiant du projet (`xxxx`, ou l'adresse complète) |
+   | `SUPABASE_ACCESS_TOKEN` | oui | jeton de l'étape 2 |
+   | `ANTHROPIC_API_KEY` | oui pour le texte | scénarios, mini-séries, pubs, podcasts, influenceurs, idées, prompts, analyse d'image |
+   | `ADMIN_EMAIL` | conseillé | ton e-mail : il devient administrateur dès que tu crées ton compte |
+   | `ARK_API_KEY` | non | rendu vidéo Seedance |
+   | `KLING_ACCESS_KEY` + `KLING_SECRET_KEY` | non | rendu vidéo Kling |
+   | `RUNWAY_API_KEY` | non | rendu vidéo Runway |
+   | `GEMINI_API_KEY` | non | rendu vidéo Google Omni |
+   | `ELEVENLABS_API_KEY` | non | voix studio |
+
+4. **Activer** : onglet **Actions › Activer le serveur ViralPilot › Run workflow**. En 2 à 3 minutes, le workflow crée la base, déploie les fonctions IA et rendu, enregistre les clés dans les secrets du serveur, règle les comptes (inscription immédiate), planifie la veille du lundi et branche l'appli (`config.js`).
+
+Rouvre ensuite l'appli : crée ton compte, puis vérifie **Setting › Moteurs de génération**. Chaque ligne indique ce qui est actif et, s'il manque une clé, laquelle ajouter. Pour ajouter ou changer une clé plus tard : modifie le secret, puis relance le workflow.
+
+Pendant la génération, l'appli affiche la progression réelle (le texte arrive au fil de l'écriture). Une vidéo rendue est gardée sur l'appareil, ajoutée à **Projets récents › Video** et ouverte dans le lecteur pour contrôle avant **Enregistrer sur l'appareil**.
+
+> Les e-mails des comptes (confirmation, mot de passe oublié) passent par l'envoi intégré de Supabase, limité. Pour des formations avec beaucoup de stagiaires, branche ton propre serveur d'e-mails : Supabase › Authentication › Emails › SMTP.
+
+---
+
+## Mise en ligne manuelle (si tu préfères tout faire à la main)
 
 ### 1. Publier l'app sur GitHub Pages
 1. Dans ce dépôt : **Settings › Pages**.

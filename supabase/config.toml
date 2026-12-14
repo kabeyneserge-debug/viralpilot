@@ -1,0 +1,12 @@
+# Réglages lus par l'outil Supabase lors du déploiement automatique (workflow « Activer le serveur ViralPilot »).
+project_id = "viralpilot"
+
+# Les fonctions vérifient elles-mêmes l'utilisateur connecté (ai, render) ou le secret de planification (observatory).
+[functions.ai]
+verify_jwt = false
+
+[functions.render]
+verify_jwt = false
+
+[functions.observatory]
+verify_jwt = false

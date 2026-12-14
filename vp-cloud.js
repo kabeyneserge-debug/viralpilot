@@ -89,12 +89,32 @@ const user={
 
 /* ---------- IA (fonction serveur) ---------- */
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
-async function callAI(input,opts){opts=opts||{};if(navigator.onLine===false||localOnly)throw {code:localOnly?'ai_error':'offline',message:localOnly?(DEVICE?'L’IA en ligne sera bientôt activée. En attendant, prompts, lecteur, découpe, montage, étalonnage et médiathèque marchent sur l’appareil.':'Connecte-toi pour utiliser l’IA.'):''};const prompt=Array.isArray(input)?input.map(m=>`${m.role==='assistant'?'Assistant':'Utilisateur'} : ${m.content}`).join('\n\n'):String(input);
+const FN=n=>String(CFG.supabaseUrl||'').replace(/\/+$/,'')+'/functions/v1/'+n;
+async function fnHeaders(){let s=session;try{const g=await sb.auth.getSession();if(g&&g.data&&g.data.session)s=g.data.session}catch(e){}return {'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+(s?s.access_token:CFG.supabaseAnonKey)}}
+function srvErr(status,b){const code=b&&b.code;
+ if(code==='config')return {code:'engine_setup',missing:[b.missing||'ANTHROPIC_API_KEY'],message:b.message||''};
+ if(code==='quota')return {code:'quota_server',message:b.message||''};if(code==='rate_limited')return {code:'rate_limited'};
+ if(code==='unauthorized')return {code:'ai_error',message:'Session expirée : déconnecte-toi puis reconnecte-toi.'};
+ if(status===404)return {code:'engine_setup',missing:['functions'],message:''};
+ return {code:'ai_error',message:(b&&b.message)||('Serveur IA indisponible (code '+status+'). Relance dans un instant.')}}
+async function callAI(input,opts){opts=opts||{};
+ if(DEVICE)throw {code:'engine_setup',missing:['server']};
+ if(navigator.onLine===false||localOnly)throw {code:localOnly?'ai_error':'offline',message:localOnly?'Connecte-toi pour utiliser l’IA.':''};
+ const prompt=Array.isArray(input)?input.map(m=>`${m.role==='assistant'?'Assistant':'Utilisateur'} : ${m.content}`).join('\n\n'):String(input);
  const images=[];for(const b of (opts.images||[]).slice(0,8)){try{images.push({media_type:/png/.test(b.type)?'image/png':/webp/.test(b.type)?'image/webp':'image/jpeg',data:await b64(b)})}catch(e){}}
- if(opts.onText)try{opts.onText({text:'',delta:''})}catch(e){}
- const {data,error}=await sb.functions.invoke('ai',{body:{prompt,images,tier:opts.modelTier||'default',cost:opts.costHint||1}});
- if(error){let body=null;try{body=error.context&&typeof error.context.json==='function'?await error.context.json():null}catch(e){}const code=body&&body.code;if(code==='quota')throw {code:'quota_server',message:body.message||''};if(code==='rate_limited')throw {code:'rate_limited'};throw {code:'ai_error',message:(body&&body.message)||error.message||'Serveur IA indisponible'}}
- const text=(data&&data.text)||'';if(opts.onText)try{opts.onText({text,delta:text})}catch(e){}return {text,truncated:!!(data&&data.truncated)}}
+ const emit=(text,delta)=>{if(opts.onText)try{opts.onText({text,delta})}catch(e){}};emit('','');
+ let r;try{r=await fetch(FN('ai'),{method:'POST',headers:await fnHeaders(),body:JSON.stringify({prompt,images,tier:opts.modelTier||'default',cost:opts.costHint||1,stream:true})})}
+ catch(e){throw navigator.onLine===false?{code:'offline'}:{code:'engine_setup',missing:['reach'],message:'Serveur IA injoignable.'}}
+ if(!r.ok){let b=null;try{b=await r.json()}catch(e){}throw srvErr(r.status,b)}
+ if(!/ndjson/i.test(r.headers.get('content-type')||'')||!r.body){const d=await r.json().catch(()=>({}));const text=d.text||'';emit(text,text);return {text,truncated:!!d.truncated}}
+ // Lecture du flux : chaque morceau de texte arrive dès qu'il est écrit, la progression affichée est réelle
+ const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='',fin=null,err=null;
+ for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+  while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line)continue;let o;try{o=JSON.parse(line)}catch(e){continue}
+   if(o.d){text+=o.d;emit(text,o.d)}else if(o.done)fin=o;else if(o.error)err=o.error}}
+ if(err)throw {code:err.code||'ai_error',message:err.message||''};
+ if(!fin&&!text)throw {code:'ai_error',message:'Réponse vide du serveur IA. Relance.'};
+ return {text,truncated:!!(fin&&fin.truncated)}}
 const sample=Object.assign((input,opts)=>callAI(input,opts),{
  json:async(input,opts)=>{const r=await callAI(input,opts);const s=String(r.text).replace(/```(json)?/gi,'');const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<=a)throw {code:'parse'};return JSON.parse(s.slice(a,b+1))},
  limits:async()=>({images:true})
@@ -125,7 +145,13 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 
 /* ---------- pont « claude.use » attendu par l’application ---------- */
 /* ---------- rendu vidéo (Engine Router côté serveur) ---------- */
-async function callRender(body){if(navigator.onLine===false)throw {code:'offline'};if(localOnly)throw {code:'ai_error',message:DEVICE?'Le rendu vidéo en ligne sera bientôt activé.':'Connecte-toi pour lancer un rendu.'};const {data,error}=await sb.functions.invoke('render',{body});if(error){let b=null;try{b=error.context&&typeof error.context.json==='function'?await error.context.json():null}catch(e){}const code=b&&b.code;if(code==='quota')throw {code:'quota_server',message:b.message||''};throw {code:'ai_error',message:(b&&b.message)||error.message||'Service de rendu indisponible'}}return data||{}}
+async function callRender(body){if(DEVICE)throw {code:'engine_setup',missing:['server']};if(navigator.onLine===false)throw {code:'offline'};if(localOnly)throw {code:'ai_error',message:'Connecte-toi pour lancer un rendu.'};const {data,error}=await sb.functions.invoke('render',{body});if(error){let b=null;try{b=error.context&&typeof error.context.json==='function'?await error.context.json():null}catch(e){}const st=error.context&&error.context.status;throw srvErr(st||0,b||{message:error.message||'Service de rendu indisponible'})}return data||{}}
+// Sans serveur : la carte « Rendu vidéo » reste visible et indique quoi brancher
+if(DEVICE)window.VP_RENDER={engines:async()=>({engines:[],setup:true}),poll:async()=>({jobs:[]}),submit:()=>callRender({}),voice:()=>callRender({}),setRef:()=>callRender({})};
+// État réel des moteurs (serveur, clé IA texte, moteurs vidéo, voix) pour Setting › Moteurs de génération
+window.VP_ENGINE={async status(){if(DEVICE)return {server:false};const o={server:true,reach:true,ai:null,video:null,voice:null};
+ try{const r=await fetch(FN('ai'),{method:'POST',headers:await fnHeaders(),body:JSON.stringify({action:'status'})});if(r.status===404)o.functions=false;else if(r.ok){const d=await r.json();o.ai=!!d.ai;o.functions=true}}catch(e){o.reach=false;o.offline=navigator.onLine===false}
+ if(session&&!localOnly){try{const e=await callRender({action:'engines'});o.video=e.engines||[];o.voice=!!e.voice}catch(e){}}return o}};
 if(sb)window.VP_RENDER={engines:()=>callRender({action:'engines'}),submit:b=>callRender({action:'submit',...b}),poll:b=>callRender({action:'poll',...b}),voice:b=>callRender({action:'voice',...b}),setRef:b=>callRender({action:'setref',...b})};
 const CAPS={db,user,sample,tts,downloads,desktop};
 window.claude={use:name=>name in CAPS?authed.then(ok=>ok&&CAPS[name]?CAPS[name]:null):Promise.resolve(null)};
@@ -149,7 +175,7 @@ const css=`#vpauth{position:fixed;inset:0;z-index:100;background:#eef0f4;display
 #vpauth .msg.err{color:#b42318}#vpauth .inst{width:100%;min-height:50px;border:0;border-radius:16px;background:#eef0f4;color:#1c2b6c;font:600 15px Poppins,system-ui,sans-serif;cursor:pointer;box-shadow:5px 5px 12px #cfd4dd,-5px -5px 12px #fff}#vpauth small{color:#687083;display:block;margin-top:14px;font-size:12.5px;line-height:1.45}`;
 function overlay(mode){let el=document.getElementById('vpauth');if(!el){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);el=document.createElement('div');el.id='vpauth';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el)}
  if(mode==='loading'){el.innerHTML=`<div class="box" style="text-align:center"><div class="brand" style="justify-content:center">▷ ViralPilot</div><p class="sub" style="margin-top:12px">Chargement…</p></div>`;return}
- if(!READY){el.innerHTML=`<div class="box"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1c2b6c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>ViralPilot</div><h1>${mode==='soon'?'Comptes bientôt disponibles':'Bienvenue !'}</h1><p class="sub">${mode==='soon'?'Les comptes en ligne seront activés très bientôt. En attendant, tout ce que tu fais est enregistré sur cet appareil.':'Ton studio vidéo IA : prompts, lecteur, découpe, montage et étalonnage. Tout est enregistré sur cet appareil.'}</p><div id="vpinstw" style="margin-top:18px"></div><button class="go" id="vploc" type="button">${mode==='soon'?'Fermer':'Commencer'}</button></div>`;drawInstall();document.getElementById('vploc').onclick=mode==='soon'?hideOverlay:startLocal;return}
+ if(!READY){el.innerHTML=`<div class="box"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1c2b6c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>ViralPilot</div><h1>${mode==='soon'?'Comptes pas encore activés':'Bienvenue !'}</h1><p class="sub">${mode==='soon'?'Les comptes s’activent dès que l’administrateur branche le serveur (Setting › Moteurs de génération). En attendant, tout ce que tu fais est enregistré sur cet appareil.':'Ton studio vidéo IA : prompts, lecteur, découpe, montage et étalonnage. Tout est enregistré sur cet appareil.'}</p><div id="vpinstw" style="margin-top:18px"></div><button class="go" id="vploc" type="button">${mode==='soon'?'Fermer':'Commencer'}</button></div>`;drawInstall();document.getElementById('vploc').onclick=mode==='soon'?hideOverlay:startLocal;return}
  const signup=mode==='signup',reset=mode==='reset',newpw=mode==='newpw';
  el.innerHTML=`<div class="box"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1c2b6c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>ViralPilot</div><h1>${newpw?'Nouveau mot de passe':reset?'Mot de passe oublié':signup?'Crée ton compte':'Bon retour !'}</h1><p class="sub">${newpw?'Choisis ton nouveau mot de passe.':reset?'Reçois un lien par e-mail pour le réinitialiser.':'Ton studio vidéo IA : scénarios, influenceurs IA, prompts, montage et plan média.'}</p>
  ${(reset||newpw)?'':`<div class="tabs" role="group" aria-label="Accès"><button type="button" data-m="login" aria-pressed="${!signup}">Connexion</button><button type="button" data-m="signup" aria-pressed="${signup}">Créer un compte</button></div>`}

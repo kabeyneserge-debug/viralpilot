@@ -1,0 +1,172 @@
+# ViralPilot — active (ou met à jour) toute la partie serveur en un clic :
+# base de données, fonctions IA et rendu vidéo, clés API, réglages des comptes, config.js de l'appli.
+# Les clés restent dans les secrets GitHub puis Supabase : elles ne sont jamais écrites dans le code ni affichées.
+# Lancer : onglet Actions › « Activer le serveur ViralPilot » › Run workflow.
+name: Activer le serveur ViralPilot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: activer-serveur
+  cancel-in-progress: false
+
+jobs:
+  activer:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      RAW_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      API: https://api.supabase.com/v1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 1. Vérifier les secrets obligatoires
+        run: |
+          missing=""
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || missing="$missing SUPABASE_ACCESS_TOKEN"
+          [ -n "$RAW_REF" ] || missing="$missing SUPABASE_PROJECT_REF"
+          if [ -n "$missing" ]; then
+            echo "::error::Secret(s) manquant(s) :$missing. Ajoute-les dans Settings › Secrets and variables › Actions, puis relance."
+            exit 1
+          fi
+          # Accepte l'identifiant seul, l'adresse https://xxxx.supabase.co ou l'adresse du tableau de bord
+          REF=$(printf '%s' "$RAW_REF" | tr -d '[:space:]' | sed -E 's#^https?://##; s#^supabase\.com/dashboard/project/##; s#\.supabase\.co.*$##; s#/.*$##')
+          echo "REF=$REF" >> "$GITHUB_ENV"
+          code=$(curl -s -o /tmp/p.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$API/projects/$REF")
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase refuse l'accès au projet « $REF » (code $code). Vérifie SUPABASE_PROJECT_REF et SUPABASE_ACCESS_TOKEN (supabase.com › Account › Access Tokens)."
+            exit 1
+          fi
+          echo "Projet Supabase trouvé : $(jq -r '.name' /tmp/p.json) ($REF)"
+
+      - name: 2. Créer ou mettre à jour la base de données
+        run: |
+          run_sql () {
+            code=$(jq -Rs '{query: .}' < "$1" | curl -s -o /tmp/sql.out -w '%{http_code}' -X POST "$API/projects/$REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-)
+            case "$code" in 2*) echo "OK : $1" ;; *) echo "::error::Échec SQL ($1, code $code) : $(head -c 600 /tmp/sql.out)"; exit 1 ;; esac
+          }
+          run_sql supabase/schema.sql
+          run_sql supabase/engines.sql
+          run_sql supabase/admin.sql
+
+      - name: 3. Enregistrer les clés API dans les secrets du serveur
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ARK_API_KEY: ${{ secrets.ARK_API_KEY }}
+          KLING_API_KEY: ${{ secrets.KLING_API_KEY }}
+          KLING_ACCESS_KEY: ${{ secrets.KLING_ACCESS_KEY }}
+          KLING_SECRET_KEY: ${{ secrets.KLING_SECRET_KEY }}
+          RUNWAY_API_KEY: ${{ secrets.RUNWAY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          CRON_SECRET=$(openssl rand -hex 24)
+          echo "::add-mask::$CRON_SECRET"
+          echo "CRON_SECRET=$CRON_SECRET" >> "$GITHUB_ENV"
+          payload='[]'
+          for k in ANTHROPIC_API_KEY ARK_API_KEY KLING_API_KEY KLING_ACCESS_KEY KLING_SECRET_KEY RUNWAY_API_KEY GEMINI_API_KEY ELEVENLABS_API_KEY CRON_SECRET; do
+            v="${!k}"
+            if [ -n "$v" ]; then
+              payload=$(jq -c --arg n "$k" --arg v "$v" '. + [{name:$n, value:$v}]' <<< "$payload")
+              echo "| $k | ✅ enregistrée |" >> /tmp/keys.md
+            else
+              echo "| $k | — absente |" >> /tmp/keys.md
+            fi
+          done
+          code=$(curl -s -o /tmp/sec.out -w '%{http_code}' -X POST "$API/projects/$REF/secrets" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary "$payload")
+          case "$code" in 2*) echo "Secrets enregistrés." ;; *) echo "::error::Échec de l'enregistrement des secrets (code $code) : $(head -c 300 /tmp/sec.out)"; exit 1 ;; esac
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::warning::ANTHROPIC_API_KEY absente : la génération de texte (scénarios, prompts, idées) affichera « clé manquante » dans l'appli."
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: 4. Déployer les fonctions (IA, rendu vidéo, veille)
+        run: supabase functions deploy --project-ref "$REF" --no-verify-jwt
+
+      - name: 5. Régler les comptes (adresse de l'appli, inscription immédiate)
+        run: |
+          OWNER=$(echo "${GITHUB_REPOSITORY%%/*}" | tr '[:upper:]' '[:lower:]')
+          SITE="https://$OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+          echo "SITE=$SITE" >> "$GITHUB_ENV"
+          body=$(jq -nc --arg s "$SITE" '{site_url:$s, uri_allow_list:($s + "**"), mailer_autoconfirm:true}')
+          code=$(curl -s -o /tmp/auth.out -w '%{http_code}' -X PATCH "$API/projects/$REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary "$body")
+          case "$code" in 2*) echo "Comptes réglés pour $SITE" ;; *) echo "::warning::Réglage des comptes non appliqué (code $code). Supabase › Authentication › URL Configuration : mets $SITE comme Site URL." ;; esac
+
+      - name: 6. Administrateur
+        env:
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+        run: |
+          if [ -z "$ADMIN_EMAIL" ]; then echo "::warning::Secret ADMIN_EMAIL absent : aucun administrateur désigné."; exit 0; fi
+          sql=""
+          IFS=',' read -ra L <<< "$ADMIN_EMAIL"
+          for e in "${L[@]}"; do
+            e=$(printf '%s' "$e" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]'); e=${e//\'/\'\'}
+            [ -n "$e" ] && sql="$sql insert into public.vp_admin_emails(email) values ('$e') on conflict do nothing; select public.vp_make_admin('$e');"
+          done
+          code=$(jq -nc --arg q "$sql" '{query:$q}' | curl -s -o /tmp/adm.out -w '%{http_code}' -X POST "$API/projects/$REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-)
+          case "$code" in 2*) echo "Administrateur(s) enregistré(s)." ;; *) echo "::warning::Administrateur non enregistré (code $code)." ;; esac
+
+      - name: 7. Veille automatique du lundi
+        continue-on-error: true
+        run: |
+          sql="create extension if not exists pg_cron with schema pg_catalog;
+          create extension if not exists pg_net with schema extensions;
+          select cron.unschedule(jobid) from cron.job where jobname = 'viralpilot-veille-hebdo';
+          select cron.schedule('viralpilot-veille-hebdo', '17 4 * * 1', \$cron\$ select net.http_post(url := 'https://$REF.supabase.co/functions/v1/observatory', headers := '{\"Content-Type\":\"application/json\",\"x-cron-secret\":\"$CRON_SECRET\"}'::jsonb, body := '{}'::jsonb, timeout_milliseconds := 150000); \$cron\$);"
+          code=$(jq -nc --arg q "$sql" '{query:$q}' | curl -s -o /tmp/cron.out -w '%{http_code}' -X POST "$API/projects/$REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-)
+          case "$code" in 2*) echo "Veille planifiée chaque lundi." ;; *) echo "::warning::Veille non planifiée (code $code)."; exit 1 ;; esac
+
+      - name: 8. Brancher l'appli sur le serveur (config.js) et republier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -s -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$API/projects/$REF/api-keys" > /tmp/keys.json
+          KEY=$(jq -r '([.[] | select(.type=="publishable")][0].api_key) // ([.[] | select(.name=="anon")][0].api_key) // empty' /tmp/keys.json)
+          if [ -z "$KEY" ]; then echo "::error::Clé publique introuvable dans le projet Supabase."; exit 1; fi
+          cat > config.js <<EOF
+          /* ViralPilot — configuration de la version publique (écrite par le workflow « Activer le serveur ViralPilot »).
+             Contient seulement l'adresse du projet Supabase et sa clé PUBLIQUE : la sécurité est assurée par la base.
+             Ne mets JAMAIS ici la clé « service_role » ni une clé API. */
+          window.VP_CONFIG = {
+            supabaseUrl: 'https://$REF.supabase.co',
+            supabaseAnonKey: '$KEY'
+          };
+          EOF
+          git config user.name "ViralPilot"
+          git config user.email "viralpilot@users.noreply.github.com"
+          if ! git diff --quiet -- config.js; then
+            git add config.js
+            git commit -m "Branche l'appli sur le serveur Supabase"
+            git push origin HEAD:main
+          fi
+          git push --force origin HEAD:gh-pages
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/pages/builds" || true
+
+      - name: Bilan
+        if: always()
+        run: |
+          {
+            echo "## ViralPilot : serveur"
+            echo ""
+            echo "Appli : ${SITE:-(non réglée)}"
+            echo ""
+            echo "| Clé | État |"
+            echo "|---|---|"
+            cat /tmp/keys.md 2>/dev/null || echo "| (étape des clés non atteinte) | |"
+            echo ""
+            echo "Rouvre l'appli dans 1 à 2 minutes : Setting › « Moteurs de génération » affiche l'état réel."
+          } >> "$GITHUB_STEP_SUMMARY"

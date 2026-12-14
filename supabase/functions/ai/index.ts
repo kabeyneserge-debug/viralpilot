@@ -27,8 +27,13 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ code: "bad_request", message: "POST attendu" }, 405);
 
+  let body: { action?: string; stream?: boolean; prompt?: string; images?: { media_type: string; data: string }[]; tier?: string; cost?: number };
+  try { body = await req.json(); } catch { return json({ code: "bad_request", message: "JSON invalide" }, 400); }
+
+  // État des clés (oui / non seulement, jamais leur valeur) : sert à l'écran « Moteurs de génération »
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey) return json({ code: "config", message: "Clé ANTHROPIC_API_KEY manquante dans les secrets Supabase." }, 500);
+  if (body.action === "status") return json({ ok: true, ai: !!apiKey, models: MODELS });
+  if (!apiKey) return json({ code: "config", missing: "ANTHROPIC_API_KEY", message: "Clé ANTHROPIC_API_KEY manquante dans les secrets du serveur." }, 503);
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
@@ -41,8 +46,6 @@ Deno.serve(async (req) => {
   const uid = u.user.id;
 
   // 2. Requête
-  let body: { prompt?: string; images?: { media_type: string; data: string }[]; tier?: string; cost?: number };
-  try { body = await req.json(); } catch { return json({ code: "bad_request", message: "JSON invalide" }, 400); }
   const prompt = String(body.prompt ?? "").slice(0, 60000);
   if (!prompt.trim()) return json({ code: "bad_request", message: "Prompt vide" }, 400);
   const tier = ["quick", "default", "complex"].includes(String(body.tier)) ? String(body.tier) : "default";
@@ -62,29 +65,77 @@ Deno.serve(async (req) => {
     return json({ code: "quota", message: `Crédits IA du mois épuisés (${limit}). Passe à l'offre supérieure.` }, 402);
   }
 
-  // 4. Appel à Claude
+  // 4. Appel à Claude (en flux continu si l'appli le demande : la progression affichée est réelle)
   const content: unknown[] = images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.media_type, data: i.data } }));
   content.push({ type: "text", text: prompt });
+  const stream = body.stream === true;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2026-10-21", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELS[tier], max_tokens: tier === "quick" ? 4000 : 12000, messages: [{ role: "user", content }] }),
+    body: JSON.stringify({ model: MODELS[tier], max_tokens: tier === "quick" ? 4000 : 12000, stream, messages: [{ role: "user", content }] }),
   });
-  if (!r.ok) {
+  if (!r.ok || (stream && !r.body)) {
     const t = await r.text();
     console.error("Anthropic", r.status, t.slice(0, 500));
     if (r.status === 429 || r.status === 529) return json({ code: "rate_limited", message: "IA très sollicitée, réessaie dans un instant." }, 429);
+    if (r.status === 401 || r.status === 403) return json({ code: "config", missing: "ANTHROPIC_API_KEY", message: "La clé ANTHROPIC_API_KEY est refusée par Anthropic : vérifie-la ou remplace-la." }, 503);
+    if (r.status === 400 && /credit|billing|balance/i.test(t)) return json({ code: "ai_error", message: "Crédit Anthropic épuisé : recharge le compte de facturation de la clé API." }, 402);
     return json({ code: "ai_error", message: "Le service IA a renvoyé une erreur." }, 502);
   }
-  const msg = await r.json();
-  const text = (msg.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
 
-  // 5. Comptage des crédits
-  await admin.from("docs").upsert({
-    path: `usage/${uid}`, parent: "usage", id: uid,
-    data: { month: month(), count: used + cost, role, updated: Date.now() },
-    updated_at: new Date().toISOString(),
+  // 5. Comptage des crédits (seulement si un texte a été produit)
+  const count = async () => {
+    await admin.from("docs").upsert({
+      path: `usage/${uid}`, parent: "usage", id: uid,
+      data: { month: month(), count: used + cost, role, updated: Date.now() },
+      updated_at: new Date().toISOString(),
+    });
+  };
+
+  if (!stream) {
+    const msg = await r.json();
+    const text = (msg.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("");
+    if (text) await count();
+    return json({ text, truncated: msg.stop_reason === "max_tokens", used: used + (text ? cost : 0), limit });
+  }
+
+  // Flux NDJSON vers l'appli : {"d":"texte"} … puis {"done":true,…} ou {"error":{…}}
+  const enc = new TextEncoder();
+  const out = new ReadableStream({
+    async start(ctrl) {
+      const send = (o: unknown) => ctrl.enqueue(enc.encode(JSON.stringify(o) + "\n"));
+      let text = "", stop = "", pending = "", last = Date.now();
+      const flush = () => { if (pending) { send({ d: pending }); pending = ""; last = Date.now(); } };
+      try {
+        const rd = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+        let buf = "";
+        for (;;) {
+          const { value, done } = await rd.read();
+          if (done) break;
+          buf += value;
+          let i: number;
+          while ((i = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+            if (!line.startsWith("data:")) continue;
+            let ev: { type?: string; delta?: { type?: string; text?: string; stop_reason?: string }; error?: { message?: string } };
+            try { ev = JSON.parse(line.slice(5)); } catch { continue; }
+            if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
+              text += ev.delta.text; pending += ev.delta.text;
+              if (pending.length > 160 || Date.now() - last > 300) flush();
+            } else if (ev.type === "message_delta" && ev.delta?.stop_reason) stop = ev.delta.stop_reason;
+            else if (ev.type === "error") throw new Error(ev.error?.message || "flux interrompu");
+          }
+        }
+        flush();
+        if (text) await count();
+        send({ done: true, truncated: stop === "max_tokens", used: used + (text ? cost : 0), limit });
+      } catch (e) {
+        console.error("Flux Anthropic", String(e));
+        flush();
+        send({ error: { code: "ai_error", message: "La génération s'est interrompue. Relance-la." } });
+      }
+      ctrl.close();
+    },
   });
-
-  return json({ text, truncated: msg.stop_reason === "max_tokens", used: used + cost, limit });
+  return new Response(out, { headers: { ...CORS, "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
 });

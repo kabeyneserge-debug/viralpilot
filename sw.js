@@ -2,7 +2,7 @@
    - Coque de l'appli mise en cache à l'installation : elle s'ouvre même sans réseau.
    - Fichiers de l'appli : réseau d'abord (dernière version publiée), cache si hors ligne ou trop lent.
    - Polices : cache d'abord. Les appels à Supabase et aux moteurs IA ne sont jamais mis en cache. */
-const V = 'viralpilot-v2';
+const V = 'viralpilot-v3';
 const CORE = ['./', 'index.html', 'install.html', 'config.js', 'vp-cloud.js', 'vendor/supabase.js', 'vendor/qrcode.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/maskable-512.png'];
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
