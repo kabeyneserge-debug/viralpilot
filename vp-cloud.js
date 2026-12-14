@@ -22,30 +22,52 @@ const segs=p=>String(p).split('/').filter(Boolean);
 const valid=p=>{const s=segs(p);return s.length>0&&s.every(x=>/^[A-Za-z0-9_\-.~:@+]+$/.test(x)&&x!=='.'&&x!=='..')};
 const subs=new Map(); // parent -> Set(fn)
 function notify(parent){const set=subs.get(parent);if(set)set.forEach(f=>{try{f()}catch(e){}})}
-const mkDoc=(id,data,exists)=>({id,exists,data:()=>data?JSON.parse(JSON.stringify(data)):undefined,metadata:{fromCache:false,hasPendingWrites:false}});
+const mkDoc=(id,data,exists,cached)=>({id,exists,data:()=>data?JSON.parse(JSON.stringify(data)):undefined,metadata:{fromCache:!!cached,hasPendingWrites:false}});
 function dbErr(e){const m=(e&&e.message)||'';const code=/row-level security|permission|not allowed|violates/i.test(m)?'invalid_argument':/fetch|network/i.test(m)?'unavailable':'invalid_argument';return {code,message:m}}
-async function readDoc(path){const {data,error}=await sb.from('docs').select('data').eq('path',path).maybeSingle();if(error)throw dbErr(error);return data?data.data:null}
-async function readCol(parent){const {data,error}=await sb.from('docs').select('id,data,updated_at').eq('parent',parent).limit(2000);if(error)throw dbErr(error);return data||[]}
+/* ---------- local-first : cache de l'appareil + file d'écritures synchronisée au retour du réseau ---------- */
+const KV=(()=>{let dp=null;const mem=new Map();const open=()=>dp||(dp=new Promise((ok,ko)=>{try{const r=indexedDB.open('viralpilot-cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}}));
+ const tx=async(mode,fn)=>{const d=await open();return new Promise((ok,ko)=>{const t=d.transaction('kv',mode);const q=fn(t.objectStore('kv'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ko(t.error)})};
+ return {async get(k){try{return await tx('readonly',st=>st.get(k))}catch(e){return mem.get(k)}},async set(k,v){try{await tx('readwrite',st=>st.put(v,k))}catch(e){mem.set(k,v)}}}})();
+const isNet=e=>navigator.onLine===false||/fetch|network|load failed|timed? ?out|abort|offline/i.test(String((e&&(e.message||e.details))||e||''));
+const PUB=p=>/^(config|trends|promptlib)(\/|$)/.test(p);
+const ck=k=>(PUB(k.replace(/^[dc]:/,''))?'pub':(session?session.user.id:'anon'))+'|'+k;
+let Q=null;async function queue(){if(!Q)Q=(await KV.get(ck('queue')))||[];return Q}
+const saveQ=()=>KV.set(ck('queue'),Q);
+function overlayDoc(path,v){for(const it of (Q||[]))if(it.row.path===path)v=it.op==='set'?it.row.data:null;return v}
+function overlayCol(parent,rows){let l=rows.slice();for(const it of (Q||[])){if(it.row.parent!==parent)continue;l=l.filter(r=>r.id!==it.row.id);if(it.op==='set')l.push({id:it.row.id,data:it.row.data,updated_at:it.row.updated_at})}return l}
+async function cacheWrite(row,del){await KV.set(ck('d:'+row.path),{v:del?null:row.data});const c=await KV.get(ck('c:'+row.parent));if(c){const l=c.rows.filter(r=>r.id!==row.id);if(!del)l.push({id:row.id,data:row.data,updated_at:row.updated_at});await KV.set(ck('c:'+row.parent),{rows:l})}}
+async function readDocX(path){await queue();if(navigator.onLine!==false){try{const {data,error}=await sb.from('docs').select('data').eq('path',path).maybeSingle();if(error)throw error;const v=data?data.data:null;KV.set(ck('d:'+path),{v});return {d:overlayDoc(path,v),cached:false}}catch(e){if(!isNet(e))throw dbErr(e)}}
+ const c=await KV.get(ck('d:'+path));if(c===undefined)throw {code:'unavailable',message:'Hors connexion : donnée pas encore disponible sur cet appareil'};return {d:overlayDoc(path,c.v),cached:true}}
+async function readColX(parent){await queue();if(navigator.onLine!==false){try{const {data,error}=await sb.from('docs').select('id,data,updated_at').eq('parent',parent).limit(2000);if(error)throw error;KV.set(ck('c:'+parent),{rows:data||[]});return {rows:overlayCol(parent,data||[]),cached:false}}catch(e){if(!isNet(e))throw dbErr(e)}}
+ const c=await KV.get(ck('c:'+parent));if(c===undefined)throw {code:'unavailable',message:'Hors connexion : données pas encore disponibles sur cet appareil'};return {rows:overlayCol(parent,c.rows),cached:true}}
+async function readDoc(path){return (await readDocX(path)).d}
+async function readCol(parent){return (await readColX(parent)).rows}
+async function writeRow(row,del){await queue();if(navigator.onLine!==false&&!Q.length){try{const {error}=del?await sb.from('docs').delete().eq('path',row.path):await sb.from('docs').upsert(row);if(error)throw error;await cacheWrite(row,del);return}catch(e){if(!isNet(e))throw dbErr(e)}}
+ Q.push({op:del?'delete':'set',row});await saveQ();await cacheWrite(row,del);flush()}
+let flushing=false;
+async function flush(){if(flushing||!session||navigator.onLine===false)return;await queue();if(!Q.length)return;flushing=true;const touched=new Set();
+ try{while(Q.length){const it=Q[0];try{const {error}=it.op==='delete'?await sb.from('docs').delete().eq('path',it.row.path):await sb.from('docs').upsert(it.row);if(error)throw error}catch(e){if(isNet(e))break;console.warn('Écriture abandonnée',it.row.path,e)}Q.shift();await saveQ();touched.add(it.row.parent);touched.add('#'+it.row.path)}}finally{flushing=false}touched.forEach(notify)}
+addEventListener('online',()=>{flush();subs.forEach((set)=>set.forEach(f=>{try{f()}catch(e){}}))});setInterval(flush,30000);
 function deepMerge(a,b){const o=Array.isArray(a)?a.slice():{...(a||{})};for(const k in b){const v=b[k];if(v&&typeof v==='object'&&!Array.isArray(v)){if(v.__delete__===true){delete o[k];continue}o[k]=deepMerge(o[k]&&typeof o[k]==='object'?o[k]:{},v)}else o[k]=v}return o}
 function docRef(path){if(!valid(path)||segs(path).length%2)throw new TypeError('Chemin de document invalide : '+path);const s=segs(path),id=s[s.length-1],parent=s.slice(0,-1).join('/');
  const ref={id,path,
-  async get(){const d=await readDoc(path);return mkDoc(id,d,!!d)},
-  async set(data){const {error}=await sb.from('docs').upsert({path,parent,id,data:JSON.parse(JSON.stringify(data)),updated_at:new Date().toISOString()});if(error)throw dbErr(error);notify(parent);notify('#'+path)},
+  async get(){const r=await readDocX(path);return mkDoc(id,r.d,!!r.d,r.cached)},
+  async set(data){await writeRow({path,parent,id,data:JSON.parse(JSON.stringify(data)),updated_at:new Date().toISOString()},false);notify(parent);notify('#'+path)},
   async update(data){const cur=await readDoc(path);if(!cur)throw {code:'invalid_argument',message:'document absent'};await ref.set(deepMerge(cur,data))},
-  async delete(){const {error}=await sb.from('docs').delete().eq('path',path);if(error)throw dbErr(error);notify(parent);notify('#'+path)},
-  onSnapshot(next,err){let alive=true;const run=async()=>{if(!alive)return;try{const d=await readDoc(path);if(alive)next(mkDoc(id,d,!!d))}catch(e){if(alive&&err)err(e)}};const key='#'+path;if(!subs.has(key))subs.set(key,new Set());subs.get(key).add(run);run();const t=setInterval(run,60000);return ()=>{alive=false;clearInterval(t);subs.get(key).delete(run)}},
+  async delete(){await writeRow({path,parent,id,updated_at:new Date().toISOString()},true);notify(parent);notify('#'+path)},
+  onSnapshot(next,err){let alive=true;const run=async()=>{if(!alive)return;try{const r=await readDocX(path);if(alive)next(mkDoc(id,r.d,!!r.d,r.cached))}catch(e){if(alive&&err)err(e)}};const key='#'+path;if(!subs.has(key))subs.set(key,new Set());subs.get(key).add(run);run();const t=setInterval(run,60000);return ()=>{alive=false;clearInterval(t);subs.get(key).delete(run)}},
   collection(p){return colRef(path+'/'+p)}};
  return ref}
 function colRef(path,q){if(!valid(path)||segs(path).length%2===0)throw new TypeError('Chemin de collection invalide : '+path);q=q||{where:[],order:null,limit:null};
- const apply=rows=>{let l=rows.map(r=>({id:r.id,data:r.data||{}}));for(const [f,op,v] of q.where)l=l.filter(r=>{const x=r.data[f];switch(op){case '==':case 'eq':return x===v;case '!=':case 'ne':return x!==v;case '<':case 'lt':return x<v;case '<=':case 'lte':return x<=v;case '>':case 'gt':return x>v;case '>=':case 'gte':return x>=v;case 'in':return Array.isArray(v)&&v.includes(x);case 'not-in':return Array.isArray(v)&&!v.includes(x);case 'array-contains':return Array.isArray(x)&&x.includes(v);default:return true}});
+ const apply=(rows,cached)=>{let l=rows.map(r=>({id:r.id,data:r.data||{}}));for(const [f,op,v] of q.where)l=l.filter(r=>{const x=r.data[f];switch(op){case '==':case 'eq':return x===v;case '!=':case 'ne':return x!==v;case '<':case 'lt':return x<v;case '<=':case 'lte':return x<=v;case '>':case 'gt':return x>v;case '>=':case 'gte':return x>=v;case 'in':return Array.isArray(v)&&v.includes(x);case 'not-in':return Array.isArray(v)&&!v.includes(x);case 'array-contains':return Array.isArray(x)&&x.includes(v);default:return true}});
   if(q.order){const [f,dir]=q.order;l.sort((a,b)=>{const x=a.data[f],y=b.data[f];if(x===y)return 0;if(x===undefined)return 1;if(y===undefined)return -1;return (x<y?-1:1)*(dir==='desc'?-1:1)})}else l.sort((a,b)=>a.id<b.id?-1:1);
-  if(q.limit)l=l.slice(0,q.limit);const docs=l.map(r=>mkDoc(r.id,r.data,true));return {docs,size:docs.length,empty:!docs.length,metadata:{fromCache:false,hasPendingWrites:false},docChanges:()=>docs.map((d,i)=>({type:'added',doc:d,oldIndex:-1,newIndex:i}))}};
+  if(q.limit)l=l.slice(0,q.limit);const docs=l.map(r=>mkDoc(r.id,r.data,true,cached));return {docs,size:docs.length,empty:!docs.length,metadata:{fromCache:!!cached,hasPendingWrites:false},docChanges:()=>docs.map((d,i)=>({type:'added',doc:d,oldIndex:-1,newIndex:i}))}};
  const c={path,
   where(f,op,v){return colRef(path,{...q,where:[...q.where,[f,op,v]]})},
   orderBy(f,dir){return colRef(path,{...q,order:[f,dir||'asc']})},
   limit(n){return colRef(path,{...q,limit:n})},
-  async get(){return apply(await readCol(path))},
-  onSnapshot(next,err){let alive=true;const run=async()=>{if(!alive)return;try{const s=apply(await readCol(path));if(alive)next(s)}catch(e){if(alive&&err)err(e)}};if(!subs.has(path))subs.set(path,new Set());subs.get(path).add(run);run();const t=setInterval(run,60000);return ()=>{alive=false;clearInterval(t);subs.get(path).delete(run)}},
+  async get(){const r=await readColX(path);return apply(r.rows,r.cached)},
+  onSnapshot(next,err){let alive=true;const run=async()=>{if(!alive)return;try{const r=await readColX(path);const s=apply(r.rows,r.cached);if(alive)next(s)}catch(e){if(alive&&err)err(e)}};if(!subs.has(path))subs.set(path,new Set());subs.get(path).add(run);run();const t=setInterval(run,60000);return ()=>{alive=false;clearInterval(t);subs.get(path).delete(run)}},
   doc(id){return docRef(path+'/'+(id||('d'+Date.now().toString(36)+Math.random().toString(36).slice(2,8))))},
   async add(data){const r=c.doc();await r.set(data);return r}};
  return c}
@@ -54,18 +76,18 @@ const db={doc:docRef,collection:colRef};
 /* ---------- utilisateur ---------- */
 async function myRole(){if(roleCache!==null)return roleCache;try{const d=await readDoc('roles/'+session.user.id);roleCache=(d&&d.role)||''}catch(e){roleCache=''}return roleCache}
 const user={
- id:async()=>session?session.user.id:null,
- me:async()=>{const u=session&&session.user;const m=(u&&u.user_metadata)||{};return {id:u&&u.id,name:m.name||(u&&u.email?u.email.split('@')[0]:'Créateur'),email:u&&u.email}},
+ id:async()=>session?session.user.id:(localOnly?'local':null),
+ me:async()=>{if(localOnly)return {id:'local',name:'Mode local',email:''};const u=session&&session.user;const m=(u&&u.user_metadata)||{};return {id:u&&u.id,name:m.name||(u&&u.email?u.email.split('@')[0]:'Créateur'),email:u&&u.email}},
  isOwner:async()=>(await myRole())==='ADMIN',
  canEdit:async()=>(await myRole())==='ADMIN',
- can:async n=>n==='data.write'?true:null,
+ can:async n=>n==='data.write'?!localOnly:null,
  profiles:async ids=>{const out={};try{const {data}=await sb.from('docs').select('id,data').eq('parent','members').in('id',ids);(data||[]).forEach(r=>out[r.id]={id:r.id,name:(r.data&&(r.data.name||r.data.email))||''})}catch(e){}return out},
  search:async()=>[]
 };
 
 /* ---------- IA (fonction serveur) ---------- */
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
-async function callAI(input,opts){opts=opts||{};const prompt=Array.isArray(input)?input.map(m=>`${m.role==='assistant'?'Assistant':'Utilisateur'} : ${m.content}`).join('\n\n'):String(input);
+async function callAI(input,opts){opts=opts||{};if(navigator.onLine===false||localOnly)throw {code:localOnly?'ai_error':'offline',message:localOnly?'Connecte-toi pour utiliser l’IA.':''};const prompt=Array.isArray(input)?input.map(m=>`${m.role==='assistant'?'Assistant':'Utilisateur'} : ${m.content}`).join('\n\n'):String(input);
  const images=[];for(const b of (opts.images||[]).slice(0,8)){try{images.push({media_type:/png/.test(b.type)?'image/png':/webp/.test(b.type)?'image/webp':'image/jpeg',data:await b64(b)})}catch(e){}}
  if(opts.onText)try{opts.onText({text:'',delta:''})}catch(e){}
  const {data,error}=await sb.functions.invoke('ai',{body:{prompt,images,tier:opts.modelTier||'default',cost:opts.costHint||1}});
@@ -97,11 +119,11 @@ const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==
 function drawInstall(){const w=document.getElementById('vpinstw');if(!w)return;if(standaloneMode()){w.innerHTML='';return}if(deferred){w.innerHTML='<button type="button" class="inst" id="vpinst">Installer l’application sur cet appareil</button>';document.getElementById('vpinst').onclick=async()=>{try{deferred.prompt();await deferred.userChoice}catch(e){}deferred=null;drawInstall()};return}w.innerHTML=isIOS?'<div class="msg"><b>Installer l’appli :</b> touche le bouton <b>Partager</b> de Safari, puis <b>Sur l’écran d’accueil</b>.</div>':'<small>Installer l’appli : utilise l’icône d’installation de la barre d’adresse, ou le menu du navigateur › « Installer l’application ».</small>'}
 function standaloneMode(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
 const desktop={install:{state:async()=>standaloneMode()?'installed':deferred?'available':'unavailable',request:async()=>{if(!deferred)throw {code:'unavailable'};deferred.prompt();await deferred.userChoice.catch(()=>null);deferred=null},open:()=>{}}};
-if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
 /* ---------- pont « claude.use » attendu par l’application ---------- */
 /* ---------- rendu vidéo (Engine Router côté serveur) ---------- */
-async function callRender(body){const {data,error}=await sb.functions.invoke('render',{body});if(error){let b=null;try{b=error.context&&typeof error.context.json==='function'?await error.context.json():null}catch(e){}const code=b&&b.code;if(code==='quota')throw {code:'quota_server',message:b.message||''};throw {code:'ai_error',message:(b&&b.message)||error.message||'Service de rendu indisponible'}}return data||{}}
+async function callRender(body){if(navigator.onLine===false)throw {code:'offline'};if(localOnly)throw {code:'ai_error',message:'Connecte-toi pour lancer un rendu.'};const {data,error}=await sb.functions.invoke('render',{body});if(error){let b=null;try{b=error.context&&typeof error.context.json==='function'?await error.context.json():null}catch(e){}const code=b&&b.code;if(code==='quota')throw {code:'quota_server',message:b.message||''};throw {code:'ai_error',message:(b&&b.message)||error.message||'Service de rendu indisponible'}}return data||{}}
 if(sb)window.VP_RENDER={engines:()=>callRender({action:'engines'}),submit:b=>callRender({action:'submit',...b}),poll:b=>callRender({action:'poll',...b}),voice:b=>callRender({action:'voice',...b}),setRef:b=>callRender({action:'setref',...b})};
 const CAPS={db,user,sample,tts,downloads,desktop};
 window.claude={use:name=>name in CAPS?authed.then(ok=>ok&&CAPS[name]?CAPS[name]:null):Promise.resolve(null)};
@@ -146,10 +168,16 @@ function overlay(mode){let el=document.getElementById('vpauth');if(!el){const st
   }catch(err){const m=String(err&&err.message||err);msg(/Invalid login/i.test(m)?'E-mail ou mot de passe incorrect.':/already registered|already exists/i.test(m)?'Un compte existe déjà avec cet e-mail : connecte-toi.':/Email not confirmed/i.test(m)?'Confirme d’abord ton adresse grâce à l’e-mail reçu.':/rate limit/i.test(m)?'Trop de tentatives, réessaie dans quelques minutes.':m,true)}finally{go.disabled=false}}}
 function hideOverlay(){const el=document.getElementById('vpauth');if(el)el.remove()}
 
-let started=false;
-function onSession(s){session=s;roleCache=null;if(s&&!started){started=true;hideOverlay();resolveAuth(true)}}
+let started=false,localOnly=false;
+function onSession(s){session=s;roleCache=null;if(s&&!started){started=true;hideOverlay();resolveAuth(true);setTimeout(flush,1500)}else if(s&&localOnly){location.reload()}}
+function storedSession(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^sb-.+-auth-token$/.test(k)){const v=JSON.parse(localStorage.getItem(k));const x=v&&(v.currentSession||v);if(x&&x.user&&x.user.id)return x}}}catch(e){}return null}
+function startLocal(){localOnly=true;started=true;hideOverlay();resolveAuth(true)}
+window.VP_LOCAL_LOGIN=()=>{if(navigator.onLine===false){alert('Connexion nécessaire pour se connecter.');return}overlay('login')};
+function offlineOverlay(){let el=document.getElementById('vpauth');if(!el){overlay('loading');el=document.getElementById('vpauth')}el.innerHTML=`<div class="box"><div class="brand">▷ ViralPilot</div><h1>Pas de connexion</h1><p class="sub">Tu peux utiliser ViralPilot en mode local sur cet appareil : lecteur, comparaison, découpe, montage, étalonnage, bibliothèque de prompts et médiathèque. Connecte-toi plus tard pour retrouver ton compte et synchroniser.</p><button class="go" id="vploc" type="button">Continuer en mode local</button><button class="lnk" id="vpretry" type="button">Réessayer la connexion</button></div>`;document.getElementById('vploc').onclick=startLocal;document.getElementById('vpretry').onclick=()=>location.reload()}
 function boot(){if(!READY){overlay();return}overlay('loading');
  sb.auth.onAuthStateChange((ev,s)=>{if(ev==='PASSWORD_RECOVERY'){overlay('newpw');return}if(ev==='SIGNED_OUT'){return}if(s)onSession(s)});
- sb.auth.getSession().then(({data})=>{if(data.session)onSession(data.session);else if(!/type=recovery/.test(location.hash))overlay('login')})}
+ const fallback=err=>{const st=storedSession();if(st&&(navigator.onLine===false||err)){onSession(st);return true}if(navigator.onLine===false){offlineOverlay();return true}return false};
+ if(navigator.onLine===false&&fallback(true))return;
+ sb.auth.getSession().then(({data,error})=>{if(data&&data.session)onSession(data.session);else if(!(error&&isNet(error)&&fallback(true))&&!/type=recovery/.test(location.hash))overlay('login')}).catch(e=>{if(!fallback(true))overlay('login')})}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
