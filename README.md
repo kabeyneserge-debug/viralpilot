@@ -3,6 +3,7 @@
 ViralPilot est une application web installable (téléphone et ordinateur) : chacun crée son compte, puis génère scénarios, mini-séries, pubs, podcasts, influenceurs IA, prompts prêts à copier-coller, montage et plans média.
 
 - **Interface** : néo-morphe bleu nuit (Today's activity, Viral · Pub · Story · Éducatif, Cloner vidéo, Prompts IA, Démonter/Couper, Monter & Étalonner, Projets récents, barre Home · Création · Setting · Profil).
+- **Noyau** : bible des personnages (Shanys & Raphaël), verrouillage LOCK déterministe, compilateur de prompts cinéma par moteur, contrôle de cohérence par vision, rendu multi-moteurs (Seedance, Kling, Runway, Google Omni) et voix studio ElevenLabs.
 - **Hub Création** : mini-séries & films (Shanys & Raphaël, adulte, short drama, comédie, romance, aventure, film court), formats viraux (podcasts solo ou à deux, YouTube face caméra, motivation, vlog, story, éducatif), pubs & influenceurs IA (présentation produit, Virtual Try-On, influenceurs, IA Media Buyer), idées IA et prompts catégorisés, création en 1 clic avec sublimation automatique.
 - **Hébergement de l'app** : GitHub Pages (gratuit).
 - **Comptes, données et IA** : Supabase (gratuit pour démarrer) + API Claude d'Anthropic (payante à l'usage, sur ton compte).
@@ -66,7 +67,21 @@ La clé API Anthropic n'est **jamais** dans le navigateur : seul le serveur Supa
 3. **Database › Extensions** : active `pg_cron` et `pg_net`.
 4. Ouvre `supabase/cron.sql`, remplace `VOTRE-PROJET` et `VOTRE_CRON_SECRET`, puis exécute-le dans le SQL Editor.
 
-### 8. Partager
+### 8. (Optionnel) Rendu vidéo direct dans l'appli
+Sans cette étape, l'appli livre des prompts compilés prêts à coller dans ton outil vidéo. Avec elle, le bouton **Rendre tous les plans** envoie chaque plan au moteur choisi et les vidéos reviennent dans le projet.
+1. **SQL Editor** : exécute `supabase/engines.sql` (file des rendus + stockage des vidéos et des images de référence).
+2. Déploie la fonction `render` (contenu de `supabase/functions/render/index.ts`), « Verify JWT » activé.
+3. **Edge Functions › Secrets** : ajoute la clé d'au moins un moteur. Chaque moteur apparaît dans l'appli dès que sa clé est présente.
+   - Seedance (BytePlus ModelArk) : `ARK_API_KEY`
+   - Kling : `KLING_ACCESS_KEY` et `KLING_SECRET_KEY`
+   - Runway : `RUNWAY_API_KEY`
+   - Google (Gemini Omni Flash) : `GEMINI_API_KEY`
+   - Voix studio (ElevenLabs) : `ELEVENLABS_API_KEY`, et `ELEVENLABS_DEFAULT_VOICE` (identifiant de voix par défaut)
+4. Facultatif : changer de modèle sans toucher au code avec `SEEDANCE_MODEL`, `KLING_MODEL`, `RUNWAY_MODEL`, `GOOGLE_VIDEO_MODEL`, `ELEVENLABS_MODEL`.
+5. Dans l'appli, **Création › Shanys & Raphaël › Bible** : ajoute une image de référence par personnage (planche turnaround) et l'identifiant de sa voix studio. Elles accompagnent ensuite chaque rendu.
+6. Coût d'un plan en crédits : `renderCost` dans `config/app` (5 par défaut, voix 1 par réplique). Chaque moteur facture aussi son propre compte : vérifie ses tarifs avant d'ouvrir le rendu à tes élèves.
+
+### 9. Partager
 - Lien de l'app : `https://TON-PSEUDO.github.io/viralpilot/`
 - Page d'installation avec QR code : `https://TON-PSEUDO.github.io/viralpilot/install.html`
 

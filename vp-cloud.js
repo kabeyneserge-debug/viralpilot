@@ -100,6 +100,9 @@ const desktop={install:{state:async()=>standaloneMode()?'installed':deferred?'av
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
 /* ---------- pont « claude.use » attendu par l’application ---------- */
+/* ---------- rendu vidéo (Engine Router côté serveur) ---------- */
+async function callRender(body){const {data,error}=await sb.functions.invoke('render',{body});if(error){let b=null;try{b=error.context&&typeof error.context.json==='function'?await error.context.json():null}catch(e){}const code=b&&b.code;if(code==='quota')throw {code:'quota_server',message:b.message||''};throw {code:'ai_error',message:(b&&b.message)||error.message||'Service de rendu indisponible'}}return data||{}}
+if(sb)window.VP_RENDER={engines:()=>callRender({action:'engines'}),submit:b=>callRender({action:'submit',...b}),poll:b=>callRender({action:'poll',...b}),voice:b=>callRender({action:'voice',...b}),setRef:b=>callRender({action:'setref',...b})};
 const CAPS={db,user,sample,tts,downloads,desktop};
 window.claude={use:name=>name in CAPS?authed.then(ok=>ok&&CAPS[name]?CAPS[name]:null):Promise.resolve(null)};
 window.VP_LOGOUT=async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()};
