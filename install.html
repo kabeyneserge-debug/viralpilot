@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Installer ViralPilot</title>
+<meta name="claude:search" content="Page d'installation de ViralPilot : un grand QR code à scanner avec son téléphone, suivi d'un tutoriel pas à pas pour créer son compte et installer l'application sur iPhone, Android, Mac et PC. Style néo-morphe clair bleu nuit, pensé pour être projeté ou partagé en formation.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef0f4;--hi:#fff;--lo:#cfd4dd;--ink:#14161f;--navy:#1c2b6c;--mut:#687083;--tint:#e1e6f5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.1;color:var(--navy)}
+.raise{background:var(--bg);box-shadow:8px 8px 18px var(--lo),-8px -8px 18px var(--hi)}
+.well{background:var(--bg);box-shadow:inset 4px 4px 10px var(--lo),inset -4px -4px 10px var(--hi)}
+:focus-visible{outline:2px solid var(--navy);outline-offset:3px}
+main{max-width:1000px;margin:0 auto;padding:28px 18px 60px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;align-items:center;padding:28px;border-radius:32px}
+.brand{font-weight:700;color:var(--navy);font-size:15px;display:flex;align-items:center;gap:8px}
+.brand svg{width:24px;height:24px}
+h1{font-size:clamp(34px,6vw,50px);font-weight:700;letter-spacing:-.02em;margin:12px 0 12px}
+.lead{font-size:17px;color:var(--mut);max-width:30em}
+.qrbox{border-radius:28px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.qr{width:min(100%,330px);height:auto;border-radius:18px;display:block;background:#fff;padding:6px}
+.scan{font-weight:600;color:var(--navy);text-align:center}
+.link{display:flex;gap:8px;align-items:center;width:100%;max-width:360px}
+.link code{flex:1;font:13px/1.3 ui-monospace,Menlo,monospace;padding:12px;border-radius:12px;overflow-wrap:anywhere;color:var(--ink)}
+.btn{min-height:44px;padding:0 16px;border:0;border-radius:14px;font:600 14.5px Poppins,system-ui,sans-serif;background:var(--navy);color:#fff;cursor:pointer;box-shadow:5px 5px 12px var(--lo),-5px -5px 12px var(--hi);white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.pill{font-size:13.5px;font-weight:500;padding:8px 14px;border-radius:99px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr);padding:20px;gap:18px}.qrbox{order:-1}}
+</style>
+<section class="hero raise">
+  <div>
+    <p class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#1c2b6c" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>ViralPilot</p>
+    <h1>Installer ViralPilot</h1>
+    <p class="lead">Scanne le QR code, crée ton compte gratuitement, puis installe l’application sur ton téléphone ou ton ordinateur. Tous les outils sont disponibles sur les deux.</p>
+    <div class="pills"><span class="pill raise">iPhone</span><span class="pill raise">Android</span><span class="pill raise">Mac</span><span class="pill raise">Windows</span><span class="pill raise">Compte gratuit</span><span class="pill raise">Mises à jour automatiques</span></div>
+  </div>
+  <div class="qrbox well">
+    <div id="qrw" style="width:min(100%,330px)"></div>
+    <p class="scan">Scanne avec l’appareil photo de ton téléphone</p>
+    <div class="link"><code class="well" id="url"></code><button class="btn" id="cp" type="button">Copier</button></div>
+  </div>
+</section>
+
+<style>
+.sec{font-size:clamp(24px,4vw,32px);font-weight:700;margin:44px 0 18px;letter-spacing:-.01em}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px}
+.card{border-radius:24px;padding:22px}
+.ch{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.ic{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;flex:none}
+.ic svg{width:24px;height:24px;stroke:var(--navy);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ch h3{font-size:19px}.ch small{display:block;color:var(--mut);font-size:13.5px;font-weight:500}
+ol{list-style:none;counter-reset:s;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+li{counter-increment:s;display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;align-items:start;font-size:15.5px}
+li::before{content:counter(s);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff;font-weight:600;font-size:14px}
+li b{color:var(--navy);font-weight:600}
+.tip{margin-top:14px;font-size:14px;color:var(--mut);padding:12px 14px;border-radius:14px}
+.rec{display:inline-block;font-size:12px;font-weight:600;color:var(--navy);background:var(--tint);padding:2px 9px;border-radius:99px;margin-left:6px;vertical-align:middle}
+</style>
+<h2 class="sec">Sur un téléphone</h2>
+<div class="cols">
+  <div class="card raise">
+    <div class="ch"><span class="ic well"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span><div><h3>iPhone et iPad</h3><small>Avec Safari</small></div></div>
+    <ol>
+      <li><span>Ouvre l’<b>appareil photo</b>, vise le QR code et touche le lien qui apparaît.</span></li>
+      <li><span>Si besoin, ouvre le lien dans <b>Safari</b>.</span></li>
+      <li><span><b>Crée ton compte</b> (prénom, e-mail, mot de passe) ou connecte-toi.</span></li>
+      <li><span>Touche le bouton <b>Partager</b> (le carré avec une flèche), puis <b>Sur l’écran d’accueil</b>.</span></li>
+      <li><span>Nomme-la <b>ViralPilot</b> et touche <b>Ajouter</b>. L’icône apparaît avec tes applis.</span></li>
+    </ol>
+  </div>
+  <div class="card raise">
+    <div class="ch"><span class="ic well"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4"/></svg></span><div><h3>Android</h3><small>Avec Chrome</small></div></div>
+    <ol>
+      <li><span>Scanne le QR code avec l’<b>appareil photo</b> ou <b>Google Lens</b>, puis ouvre le lien dans <b>Chrome</b>.</span></li>
+      <li><span><b>Crée ton compte</b> ou connecte-toi.</span></li>
+      <li><span>Touche <b>Installer l’application</b> quand Chrome le propose, ou menu <b>⋮</b> → <b>Ajouter à l’écran d’accueil</b>.</span></li>
+      <li><span>Confirme : l’icône <b>ViralPilot</b> apparaît avec tes applis.</span></li>
+    </ol>
+  </div>
+</div>
+
+<h2 class="sec">Sur un ordinateur</h2>
+<div class="cols">
+  <div class="card raise">
+    <div class="ch"><span class="ic well"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><h3>Chrome ou Edge<span class="rec">Conseillé</span></h3><small>Windows, Mac, Linux</small></div></div>
+    <ol>
+      <li><span>Ouvre le lien sur ton ordinateur et <b>connecte-toi</b> avec ton compte.</span></li>
+      <li><span>Clique sur l’icône <b>Installer</b> dans la barre d’adresse (un écran avec une flèche), ou va dans <b>Setting</b> → <b>Installer sur cet ordinateur</b>.</span></li>
+      <li><span>Confirme : ViralPilot s’ouvre dans <b>sa propre fenêtre</b>, avec son icône, et peut être épinglé à la barre des tâches ou au Dock.</span></li>
+    </ol>
+  </div>
+  <div class="card raise">
+    <div class="ch"><span class="ic well"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><div><h3>Safari sur Mac</h3><small>macOS récent</small></div></div>
+    <ol>
+      <li><span>Ouvre le lien dans <b>Safari</b> et connecte-toi.</span></li>
+      <li><span>Menu <b>Fichier</b> → <b>Ajouter au Dock</b>.</span></li>
+      <li><span>ViralPilot s’ouvre ensuite depuis le Dock, comme une application.</span></li>
+    </ol>
+  </div>
+</div>
+
+<h2 class="sec">À savoir</h2>
+<div class="cols">
+  <div class="card raise"><div class="ch"><span class="ic well"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span><h3>Tous les outils, partout</h3></div><p>Le même ViralPilot sur téléphone et sur ordinateur : Cloner vidéo, Prompts IA, Démonter/Couper, Monter & Étalonner, Studio d’influenceurs, IA Media Buyer. L’écran s’adapte à l’appareil.</p></div>
+  <div class="card raise"><div class="ch"><span class="ic well"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><h3>Ton compte ViralPilot</h3></div><p>Chacun crée son compte avec son e-mail. Tes projets, prompts et influenceurs sont privés et te suivent sur tous tes appareils.</p></div>
+  <div class="card raise"><div class="ch"><span class="ic well"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></span><h3>Mises à jour automatiques</h3></div><p>Rien à réinstaller : chaque nouvelle version et les prompts de la semaine arrivent d’eux-mêmes à l’ouverture.</p></div>
+</div>
+</main>
+<script src="vendor/qrcode.js"></script>
+<script>
+{
+const APP=location.origin+location.pathname.replace(/[^/]*$/,'');document.getElementById('url').textContent=APP;
+try{const q=qrcode(0,'Q');q.addData(APP);q.make();const n=q.getModuleCount(),m=4,S=n+2*m;let d='';for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+m} ${r+m}h1v1h-1z`;document.getElementById('qrw').innerHTML=`<svg class="qr" viewBox="0 0 ${S} ${S}" role="img" aria-label="QR code vers ViralPilot" shape-rendering="crispEdges" style="width:100%"><rect width="${S}" height="${S}" fill="#fff"/><path fill="#1c2b6c" d="${d}"/></svg>`}catch(e){}
+const b=document.getElementById('cp');
+b.addEventListener('click',async()=>{const t=document.getElementById('url').textContent.trim();try{await navigator.clipboard.writeText(t);b.textContent='Copié';setTimeout(()=>b.textContent='Copier',1800)}catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById('url'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Sélectionné';setTimeout(()=>b.textContent='Copier',1800)}});
+}
+</script>
+</body>
+</html>
