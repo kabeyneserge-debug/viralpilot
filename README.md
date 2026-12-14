@@ -2,7 +2,8 @@
 
 ViralPilot est une application web installable (téléphone et ordinateur) : chacun crée son compte, puis génère scénarios, mini-séries, pubs, podcasts, influenceurs IA, prompts prêts à copier-coller, montage et plans média.
 
-- **Interface** : néo-morphe bleu nuit (Today's activity, Viral · Pub · Story · Éducatif, Cloner vidéo, Prompts IA, Démonter/Couper, Monter & Étalonner, Projets récents, barre Home · Actions · Setting · Profil).
+- **Interface** : néo-morphe bleu nuit (Today's activity, Viral · Pub · Story · Éducatif, Cloner vidéo, Prompts IA, Démonter/Couper, Monter & Étalonner, Projets récents, barre Home · Création · Setting · Profil).
+- **Hub Création** : mini-séries & films (Shanys & Raphaël, adulte, short drama, comédie, romance, aventure, film court), formats viraux (podcasts solo ou à deux, YouTube face caméra, motivation, vlog, story, éducatif), pubs & influenceurs IA (présentation produit, Virtual Try-On, influenceurs, IA Media Buyer), idées IA et prompts catégorisés, création en 1 clic avec sublimation automatique.
 - **Hébergement de l'app** : GitHub Pages (gratuit).
 - **Comptes, données et IA** : Supabase (gratuit pour démarrer) + API Claude d'Anthropic (payante à l'usage, sur ton compte).
 
