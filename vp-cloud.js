@@ -92,8 +92,10 @@ const tts=('speechSynthesis' in window)?{
 const downloads={save:async({filename,data})=>{const blob=data instanceof Blob?data:new Blob([data],{type:/\.json$/.test(filename)?'application/json':/\.csv$/.test(filename)?'text/csv':/\.md$/.test(filename)?'text/markdown':'text/plain'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return {status:'saved'}}};
 
 /* ---------- installation (PWA) ---------- */
-let deferred=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
-const standaloneMode=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let deferred=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;drawInstall()});addEventListener('appinstalled',()=>{deferred=null;drawInstall()});
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function drawInstall(){const w=document.getElementById('vpinstw');if(!w)return;if(standaloneMode()){w.innerHTML='';return}if(deferred){w.innerHTML='<button type="button" class="inst" id="vpinst">Installer l’application sur cet appareil</button>';document.getElementById('vpinst').onclick=async()=>{try{deferred.prompt();await deferred.userChoice}catch(e){}deferred=null;drawInstall()};return}w.innerHTML=isIOS?'<div class="msg"><b>Installer l’appli :</b> touche le bouton <b>Partager</b> de Safari, puis <b>Sur l’écran d’accueil</b>.</div>':'<small>Installer l’appli : utilise l’icône d’installation de la barre d’adresse, ou le menu du navigateur › « Installer l’application ».</small>'}
+function standaloneMode(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
 const desktop={install:{state:async()=>standaloneMode()?'installed':deferred?'available':'unavailable',request:async()=>{if(!deferred)throw {code:'unavailable'};deferred.prompt();await deferred.userChoice.catch(()=>null);deferred=null},open:()=>{}}};
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 
@@ -117,7 +119,7 @@ const css=`#vpauth{position:fixed;inset:0;z-index:100;background:#eef0f4;display
 #vpauth .go[disabled]{opacity:.6}
 #vpauth .lnk{background:none;border:0;color:#1c2b6c;font:600 14px Poppins,system-ui,sans-serif;margin-top:14px;cursor:pointer;min-height:40px}
 #vpauth .msg{margin-top:14px;font-size:14px;padding:12px 14px;border-radius:14px;box-shadow:inset 3px 3px 8px #cfd4dd,inset -3px -3px 8px #fff;color:#14161f}
-#vpauth .msg.err{color:#b42318}#vpauth small{color:#687083;display:block;margin-top:14px;font-size:12.5px;line-height:1.45}`;
+#vpauth .msg.err{color:#b42318}#vpauth .inst{width:100%;min-height:50px;border:0;border-radius:16px;background:#eef0f4;color:#1c2b6c;font:600 15px Poppins,system-ui,sans-serif;cursor:pointer;box-shadow:5px 5px 12px #cfd4dd,-5px -5px 12px #fff}#vpauth small{color:#687083;display:block;margin-top:14px;font-size:12.5px;line-height:1.45}`;
 function overlay(mode){let el=document.getElementById('vpauth');if(!el){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);el=document.createElement('div');el.id='vpauth';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el)}
  if(mode==='loading'){el.innerHTML=`<div class="box" style="text-align:center"><div class="brand" style="justify-content:center">▷ ViralPilot</div><p class="sub" style="margin-top:12px">Chargement…</p></div>`;return}
  if(!READY){el.innerHTML=`<div class="box"><div class="brand">▷ ViralPilot</div><h1>Configuration requise</h1><p class="sub">Renseigne l’adresse et la clé publique de ton projet Supabase dans le fichier <b>config.js</b> (voir le guide README du dépôt).</p></div>`;return}
@@ -127,7 +129,7 @@ function overlay(mode){let el=document.getElementById('vpauth');if(!el){const st
  <form id="vpform" novalidate>${signup?'<label for="vpn">Prénom ou nom</label><input id="vpn" autocomplete="name" required>':''}${newpw?'':`<label for="vpe">E-mail</label><input id="vpe" type="email" autocomplete="email" required>`}${reset?'':`<label for="vpp">Mot de passe</label><input id="vpp" type="password" autocomplete="${signup||newpw?'new-password':'current-password'}" minlength="8" required>`}
  <button class="go" id="vpgo" type="submit">${newpw?'Enregistrer':reset?'Envoyer le lien':signup?'Créer mon compte':'Se connecter'}</button></form>
  ${signup?'<small>En créant un compte, tu acceptes que tes projets soient enregistrés dans ton espace privé ViralPilot.</small>':''}
- ${(reset||newpw)?'<button class="lnk" data-m="login">← Retour à la connexion</button>':signup?'':'<button class="lnk" data-m="reset">Mot de passe oublié ?</button>'}<div id="vpmsg"></div></div>`;
+ ${(reset||newpw)?'<button class="lnk" data-m="login">← Retour à la connexion</button>':signup?'':'<button class="lnk" data-m="reset">Mot de passe oublié ?</button>'}<div id="vpmsg"></div><div id="vpinstw" style="margin-top:16px"></div></div>`;drawInstall();
  el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>overlay(b.dataset.m));
  const msg=(t,err)=>{document.getElementById('vpmsg').innerHTML=`<div class="msg ${err?'err':''}">${esc(t)}</div>`};
  document.getElementById('vpform').onsubmit=async ev=>{ev.preventDefault();const go=document.getElementById('vpgo');go.disabled=true;
