@@ -11,6 +11,8 @@ window.VP_STANDALONE=true;
 const READY=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase);
 const sb=READY?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 window.VP_SB=sb;
+const DEVICE=!READY; // serveur pas encore configuré : l'appli marche entièrement sur l'appareil
+window.VP_DEVICE=DEVICE;
 let session=null,roleCache=null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -35,17 +37,17 @@ let Q=null;async function queue(){if(!Q)Q=(await KV.get(ck('queue')))||[];return
 const saveQ=()=>KV.set(ck('queue'),Q);
 function overlayDoc(path,v){for(const it of (Q||[]))if(it.row.path===path)v=it.op==='set'?it.row.data:null;return v}
 function overlayCol(parent,rows){let l=rows.slice();for(const it of (Q||[])){if(it.row.parent!==parent)continue;l=l.filter(r=>r.id!==it.row.id);if(it.op==='set')l.push({id:it.row.id,data:it.row.data,updated_at:it.row.updated_at})}return l}
-async function cacheWrite(row,del){await KV.set(ck('d:'+row.path),{v:del?null:row.data});const c=await KV.get(ck('c:'+row.parent));if(c){const l=c.rows.filter(r=>r.id!==row.id);if(!del)l.push({id:row.id,data:row.data,updated_at:row.updated_at});await KV.set(ck('c:'+row.parent),{rows:l})}}
-async function readDocX(path){await queue();if(navigator.onLine!==false){try{const {data,error}=await sb.from('docs').select('data').eq('path',path).maybeSingle();if(error)throw error;const v=data?data.data:null;KV.set(ck('d:'+path),{v});return {d:overlayDoc(path,v),cached:false}}catch(e){if(!isNet(e))throw dbErr(e)}}
- const c=await KV.get(ck('d:'+path));if(c===undefined)throw {code:'unavailable',message:'Hors connexion : donnée pas encore disponible sur cet appareil'};return {d:overlayDoc(path,c.v),cached:true}}
-async function readColX(parent){await queue();if(navigator.onLine!==false){try{const {data,error}=await sb.from('docs').select('id,data,updated_at').eq('parent',parent).limit(2000);if(error)throw error;KV.set(ck('c:'+parent),{rows:data||[]});return {rows:overlayCol(parent,data||[]),cached:false}}catch(e){if(!isNet(e))throw dbErr(e)}}
- const c=await KV.get(ck('c:'+parent));if(c===undefined)throw {code:'unavailable',message:'Hors connexion : données pas encore disponibles sur cet appareil'};return {rows:overlayCol(parent,c.rows),cached:true}}
+async function cacheWrite(row,del){await KV.set(ck('d:'+row.path),{v:del?null:row.data});const c=(await KV.get(ck('c:'+row.parent)))||(DEVICE?{rows:[]}:null);if(c){const l=c.rows.filter(r=>r.id!==row.id);if(!del)l.push({id:row.id,data:row.data,updated_at:row.updated_at});await KV.set(ck('c:'+row.parent),{rows:l})}}
+async function readDocX(path){await queue();if(sb&&navigator.onLine!==false){try{const {data,error}=await sb.from('docs').select('data').eq('path',path).maybeSingle();if(error)throw error;const v=data?data.data:null;KV.set(ck('d:'+path),{v});return {d:overlayDoc(path,v),cached:false}}catch(e){if(!isNet(e))throw dbErr(e)}}
+ const c=await KV.get(ck('d:'+path));if(c===undefined&&DEVICE)return {d:null,cached:false};if(c===undefined)throw {code:'unavailable',message:'Hors connexion : donnée pas encore disponible sur cet appareil'};return {d:overlayDoc(path,c.v),cached:true}}
+async function readColX(parent){await queue();if(sb&&navigator.onLine!==false){try{const {data,error}=await sb.from('docs').select('id,data,updated_at').eq('parent',parent).limit(2000);if(error)throw error;KV.set(ck('c:'+parent),{rows:data||[]});return {rows:overlayCol(parent,data||[]),cached:false}}catch(e){if(!isNet(e))throw dbErr(e)}}
+ const c=await KV.get(ck('c:'+parent));if(c===undefined&&DEVICE)return {rows:[],cached:false};if(c===undefined)throw {code:'unavailable',message:'Hors connexion : données pas encore disponibles sur cet appareil'};return {rows:overlayCol(parent,c.rows),cached:true}}
 async function readDoc(path){return (await readDocX(path)).d}
 async function readCol(parent){return (await readColX(parent)).rows}
-async function writeRow(row,del){await queue();if(navigator.onLine!==false&&!Q.length){try{const {error}=del?await sb.from('docs').delete().eq('path',row.path):await sb.from('docs').upsert(row);if(error)throw error;await cacheWrite(row,del);return}catch(e){if(!isNet(e))throw dbErr(e)}}
+async function writeRow(row,del){if(DEVICE){await cacheWrite(row,del);return}await queue();if(navigator.onLine!==false&&!Q.length){try{const {error}=del?await sb.from('docs').delete().eq('path',row.path):await sb.from('docs').upsert(row);if(error)throw error;await cacheWrite(row,del);return}catch(e){if(!isNet(e))throw dbErr(e)}}
  Q.push({op:del?'delete':'set',row});await saveQ();await cacheWrite(row,del);flush()}
 let flushing=false;
-async function flush(){if(flushing||!session||navigator.onLine===false)return;await queue();if(!Q.length)return;flushing=true;const touched=new Set();
+async function flush(){if(flushing||!sb||!session||navigator.onLine===false)return;await queue();if(!Q.length)return;flushing=true;const touched=new Set();
  try{while(Q.length){const it=Q[0];try{const {error}=it.op==='delete'?await sb.from('docs').delete().eq('path',it.row.path):await sb.from('docs').upsert(it.row);if(error)throw error}catch(e){if(isNet(e))break;console.warn('Écriture abandonnée',it.row.path,e)}Q.shift();await saveQ();touched.add(it.row.parent);touched.add('#'+it.row.path)}}finally{flushing=false}touched.forEach(notify)}
 addEventListener('online',()=>{flush();subs.forEach((set)=>set.forEach(f=>{try{f()}catch(e){}}))});setInterval(flush,30000);
 function deepMerge(a,b){const o=Array.isArray(a)?a.slice():{...(a||{})};for(const k in b){const v=b[k];if(v&&typeof v==='object'&&!Array.isArray(v)){if(v.__delete__===true){delete o[k];continue}o[k]=deepMerge(o[k]&&typeof o[k]==='object'?o[k]:{},v)}else o[k]=v}return o}
@@ -80,14 +82,14 @@ const user={
  me:async()=>{if(localOnly)return {id:'local',name:'Mode local',email:''};const u=session&&session.user;const m=(u&&u.user_metadata)||{};return {id:u&&u.id,name:m.name||(u&&u.email?u.email.split('@')[0]:'Créateur'),email:u&&u.email}},
  isOwner:async()=>(await myRole())==='ADMIN',
  canEdit:async()=>(await myRole())==='ADMIN',
- can:async n=>n==='data.write'?!localOnly:null,
+ can:async n=>n==='data.write'?(DEVICE||!localOnly):null,
  profiles:async ids=>{const out={};try{const {data}=await sb.from('docs').select('id,data').eq('parent','members').in('id',ids);(data||[]).forEach(r=>out[r.id]={id:r.id,name:(r.data&&(r.data.name||r.data.email))||''})}catch(e){}return out},
  search:async()=>[]
 };
 
 /* ---------- IA (fonction serveur) ---------- */
 const b64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
-async function callAI(input,opts){opts=opts||{};if(navigator.onLine===false||localOnly)throw {code:localOnly?'ai_error':'offline',message:localOnly?'Connecte-toi pour utiliser l’IA.':''};const prompt=Array.isArray(input)?input.map(m=>`${m.role==='assistant'?'Assistant':'Utilisateur'} : ${m.content}`).join('\n\n'):String(input);
+async function callAI(input,opts){opts=opts||{};if(navigator.onLine===false||localOnly)throw {code:localOnly?'ai_error':'offline',message:localOnly?(DEVICE?'L’IA en ligne sera bientôt activée. En attendant, prompts, lecteur, découpe, montage, étalonnage et médiathèque marchent sur l’appareil.':'Connecte-toi pour utiliser l’IA.'):''};const prompt=Array.isArray(input)?input.map(m=>`${m.role==='assistant'?'Assistant':'Utilisateur'} : ${m.content}`).join('\n\n'):String(input);
  const images=[];for(const b of (opts.images||[]).slice(0,8)){try{images.push({media_type:/png/.test(b.type)?'image/png':/webp/.test(b.type)?'image/webp':'image/jpeg',data:await b64(b)})}catch(e){}}
  if(opts.onText)try{opts.onText({text:'',delta:''})}catch(e){}
  const {data,error}=await sb.functions.invoke('ai',{body:{prompt,images,tier:opts.modelTier||'default',cost:opts.costHint||1}});
@@ -123,7 +125,7 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 
 /* ---------- pont « claude.use » attendu par l’application ---------- */
 /* ---------- rendu vidéo (Engine Router côté serveur) ---------- */
-async function callRender(body){if(navigator.onLine===false)throw {code:'offline'};if(localOnly)throw {code:'ai_error',message:'Connecte-toi pour lancer un rendu.'};const {data,error}=await sb.functions.invoke('render',{body});if(error){let b=null;try{b=error.context&&typeof error.context.json==='function'?await error.context.json():null}catch(e){}const code=b&&b.code;if(code==='quota')throw {code:'quota_server',message:b.message||''};throw {code:'ai_error',message:(b&&b.message)||error.message||'Service de rendu indisponible'}}return data||{}}
+async function callRender(body){if(navigator.onLine===false)throw {code:'offline'};if(localOnly)throw {code:'ai_error',message:DEVICE?'Le rendu vidéo en ligne sera bientôt activé.':'Connecte-toi pour lancer un rendu.'};const {data,error}=await sb.functions.invoke('render',{body});if(error){let b=null;try{b=error.context&&typeof error.context.json==='function'?await error.context.json():null}catch(e){}const code=b&&b.code;if(code==='quota')throw {code:'quota_server',message:b.message||''};throw {code:'ai_error',message:(b&&b.message)||error.message||'Service de rendu indisponible'}}return data||{}}
 if(sb)window.VP_RENDER={engines:()=>callRender({action:'engines'}),submit:b=>callRender({action:'submit',...b}),poll:b=>callRender({action:'poll',...b}),voice:b=>callRender({action:'voice',...b}),setRef:b=>callRender({action:'setref',...b})};
 const CAPS={db,user,sample,tts,downloads,desktop};
 window.claude={use:name=>name in CAPS?authed.then(ok=>ok&&CAPS[name]?CAPS[name]:null):Promise.resolve(null)};
@@ -147,7 +149,7 @@ const css=`#vpauth{position:fixed;inset:0;z-index:100;background:#eef0f4;display
 #vpauth .msg.err{color:#b42318}#vpauth .inst{width:100%;min-height:50px;border:0;border-radius:16px;background:#eef0f4;color:#1c2b6c;font:600 15px Poppins,system-ui,sans-serif;cursor:pointer;box-shadow:5px 5px 12px #cfd4dd,-5px -5px 12px #fff}#vpauth small{color:#687083;display:block;margin-top:14px;font-size:12.5px;line-height:1.45}`;
 function overlay(mode){let el=document.getElementById('vpauth');if(!el){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);el=document.createElement('div');el.id='vpauth';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el)}
  if(mode==='loading'){el.innerHTML=`<div class="box" style="text-align:center"><div class="brand" style="justify-content:center">▷ ViralPilot</div><p class="sub" style="margin-top:12px">Chargement…</p></div>`;return}
- if(!READY){el.innerHTML=`<div class="box"><div class="brand">▷ ViralPilot</div><h1>Configuration requise</h1><p class="sub">Renseigne l’adresse et la clé publique de ton projet Supabase dans le fichier <b>config.js</b> (voir le guide README du dépôt).</p></div>`;return}
+ if(!READY){el.innerHTML=`<div class="box"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1c2b6c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>ViralPilot</div><h1>${mode==='soon'?'Comptes bientôt disponibles':'Bienvenue !'}</h1><p class="sub">${mode==='soon'?'Les comptes en ligne seront activés très bientôt. En attendant, tout ce que tu fais est enregistré sur cet appareil.':'Ton studio vidéo IA : prompts, lecteur, découpe, montage et étalonnage. Tout est enregistré sur cet appareil.'}</p><div id="vpinstw" style="margin-top:18px"></div><button class="go" id="vploc" type="button">${mode==='soon'?'Fermer':'Commencer'}</button></div>`;drawInstall();document.getElementById('vploc').onclick=mode==='soon'?hideOverlay:startLocal;return}
  const signup=mode==='signup',reset=mode==='reset',newpw=mode==='newpw';
  el.innerHTML=`<div class="box"><div class="brand"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1c2b6c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>ViralPilot</div><h1>${newpw?'Nouveau mot de passe':reset?'Mot de passe oublié':signup?'Crée ton compte':'Bon retour !'}</h1><p class="sub">${newpw?'Choisis ton nouveau mot de passe.':reset?'Reçois un lien par e-mail pour le réinitialiser.':'Ton studio vidéo IA : scénarios, influenceurs IA, prompts, montage et plan média.'}</p>
  ${(reset||newpw)?'':`<div class="tabs" role="group" aria-label="Accès"><button type="button" data-m="login" aria-pressed="${!signup}">Connexion</button><button type="button" data-m="signup" aria-pressed="${signup}">Créer un compte</button></div>`}
@@ -172,9 +174,9 @@ let started=false,localOnly=false;
 function onSession(s){session=s;roleCache=null;if(s&&!started){started=true;hideOverlay();resolveAuth(true);setTimeout(flush,1500)}else if(s&&localOnly){location.reload()}}
 function storedSession(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^sb-.+-auth-token$/.test(k)){const v=JSON.parse(localStorage.getItem(k));const x=v&&(v.currentSession||v);if(x&&x.user&&x.user.id)return x}}}catch(e){}return null}
 function startLocal(){localOnly=true;started=true;hideOverlay();resolveAuth(true)}
-window.VP_LOCAL_LOGIN=()=>{if(navigator.onLine===false){alert('Connexion nécessaire pour se connecter.');return}overlay('login')};
+window.VP_LOCAL_LOGIN=()=>{if(DEVICE){overlay('soon');return}if(navigator.onLine===false){alert('Connexion nécessaire pour se connecter.');return}overlay('login')};
 function offlineOverlay(){let el=document.getElementById('vpauth');if(!el){overlay('loading');el=document.getElementById('vpauth')}el.innerHTML=`<div class="box"><div class="brand">▷ ViralPilot</div><h1>Pas de connexion</h1><p class="sub">Tu peux utiliser ViralPilot en mode local sur cet appareil : lecteur, comparaison, découpe, montage, étalonnage, bibliothèque de prompts et médiathèque. Connecte-toi plus tard pour retrouver ton compte et synchroniser.</p><button class="go" id="vploc" type="button">Continuer en mode local</button><button class="lnk" id="vpretry" type="button">Réessayer la connexion</button></div>`;document.getElementById('vploc').onclick=startLocal;document.getElementById('vpretry').onclick=()=>location.reload()}
-function boot(){if(!READY){overlay();return}overlay('loading');
+function boot(){if(!READY){if(standaloneMode())startLocal();else overlay('welcome');return}overlay('loading');
  sb.auth.onAuthStateChange((ev,s)=>{if(ev==='PASSWORD_RECOVERY'){overlay('newpw');return}if(ev==='SIGNED_OUT'){return}if(s)onSession(s)});
  const fallback=err=>{const st=storedSession();if(st&&(navigator.onLine===false||err)){onSession(st);return true}if(navigator.onLine===false){offlineOverlay();return true}return false};
  if(navigator.onLine===false&&fallback(true))return;

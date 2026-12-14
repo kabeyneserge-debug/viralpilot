@@ -46,6 +46,8 @@ La clé API Anthropic n'est **jamais** dans le navigateur : seul le serveur Supa
 
 ### 4. Relier l'app à Supabase
 1. **Project Settings › API** (ou **API Keys**) : copie la **Project URL** et la clé publique **anon** (ou **publishable**).
+> Tant que `config.js` est vide, l’appli fonctionne déjà : elle s’installe et s’ouvre sans compte, et tout reste enregistré sur l’appareil (prompts, lecteur, découpe, montage, étalonnage, médiathèque). Les comptes et la génération IA s’activent dès que les deux valeurs ci-dessous sont renseignées.
+
 2. Dans ce dépôt, ouvre `config.js`, clique sur le crayon ✏️, colle les deux valeurs, puis **Commit changes**.
    - Ne colle jamais la clé `service_role` ni ta clé Anthropic dans ce fichier.
 
