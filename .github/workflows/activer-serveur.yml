@@ -6,6 +6,10 @@ name: Activer le serveur ViralPilot
 
 on:
   workflow_dispatch:
+  # Se relance aussi tout seul quand ce fichier est mis à jour
+  push:
+    branches: [main]
+    paths: [.github/workflows/activer-serveur.yml]
 
 permissions:
   contents: write
@@ -20,29 +24,58 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      RAW_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      # Plusieurs noms acceptés pour l'identifiant du projet ; s'il manque, il est trouvé avec le jeton
+      RAW_REF: ${{ secrets.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_ID || secrets.SUPABASE_REF || secrets.PROJECT_REF || secrets.SUPABASE_URL || secrets.SUPABASE_PROJECT_URL }}
       API: https://api.supabase.com/v1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: 1. Vérifier les secrets obligatoires
+      - name: 1. Vérifier les secrets et trouver le projet Supabase
+        env:
+          HAS_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          HAS_ADMIN: ${{ secrets.ADMIN_EMAIL != '' }}
+          HAS_ARK: ${{ secrets.ARK_API_KEY != '' }}
+          HAS_KLING: ${{ secrets.KLING_ACCESS_KEY != '' || secrets.KLING_API_KEY != '' }}
+          HAS_RUNWAY: ${{ secrets.RUNWAY_API_KEY != '' }}
+          HAS_GEMINI: ${{ secrets.GEMINI_API_KEY != '' }}
+          HAS_ELEVEN: ${{ secrets.ELEVENLABS_API_KEY != '' }}
         run: |
-          missing=""
-          [ -n "$SUPABASE_ACCESS_TOKEN" ] || missing="$missing SUPABASE_ACCESS_TOKEN"
-          [ -n "$RAW_REF" ] || missing="$missing SUPABASE_PROJECT_REF"
-          if [ -n "$missing" ]; then
-            echo "::error::Secret(s) manquant(s) :$missing. Ajoute-les dans Settings › Secrets and variables › Actions, puis relance."
+          yn () { [ "$1" = "true" ] && echo "oui" || echo "NON"; }
+          echo "::notice title=Secrets lus::SUPABASE_ACCESS_TOKEN $([ -n "$SUPABASE_ACCESS_TOKEN" ] && echo oui || echo NON) · identifiant projet $([ -n "$RAW_REF" ] && echo oui || echo 'NON (recherche auto)') · ANTHROPIC_API_KEY $(yn "$HAS_ANTHROPIC") · ADMIN_EMAIL $(yn "$HAS_ADMIN") · ARK $(yn "$HAS_ARK") · KLING $(yn "$HAS_KLING") · RUNWAY $(yn "$HAS_RUNWAY") · GEMINI $(yn "$HAS_GEMINI") · ELEVENLABS $(yn "$HAS_ELEVEN")"
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Secret SUPABASE_ACCESS_TOKEN introuvable. Nom exact attendu : SUPABASE_ACCESS_TOKEN (Settings › Secrets and variables › Actions › onglet Secrets)."
             exit 1
           fi
+          code=$(curl -s -o /tmp/projects.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$API/projects")
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase refuse le jeton SUPABASE_ACCESS_TOKEN (code $code). Crée un nouveau jeton : supabase.com › photo de profil › Account preferences › Access Tokens › Generate new token, puis remplace le secret."
+            exit 1
+          fi
+          echo "::notice title=Projets Supabase du compte::$(jq -r 'map(.name + " (" + .id + ", " + .status + ")") | join(" · ")' /tmp/projects.json)"
           # Accepte l'identifiant seul, l'adresse https://xxxx.supabase.co ou l'adresse du tableau de bord
           REF=$(printf '%s' "$RAW_REF" | tr -d '[:space:]' | sed -E 's#^https?://##; s#^supabase\.com/dashboard/project/##; s#\.supabase\.co.*$##; s#/.*$##')
-          echo "REF=$REF" >> "$GITHUB_ENV"
-          code=$(curl -s -o /tmp/p.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$API/projects/$REF")
-          if [ "$code" != "200" ]; then
-            echo "::error::Supabase refuse l'accès au projet « $REF » (code $code). Vérifie SUPABASE_PROJECT_REF et SUPABASE_ACCESS_TOKEN (supabase.com › Account › Access Tokens)."
+          if [ -z "$REF" ]; then
+            n=$(jq 'length' /tmp/projects.json)
+            if [ "$n" = "1" ]; then REF=$(jq -r '.[0].id' /tmp/projects.json)
+            else REF=$(jq -r '[.[] | select(.name | ascii_downcase | test("viral"))][0].id // empty' /tmp/projects.json); fi
+            if [ -z "$REF" ]; then
+              echo "::error::Aucun projet Supabase choisi : le compte en a $n. Ajoute le secret SUPABASE_PROJECT_REF avec l'identifiant du bon projet (liste ci-dessus)."
+              exit 1
+            fi
+            echo "::notice::Identifiant du projet trouvé automatiquement : $REF"
+          fi
+          if ! jq -e --arg r "$REF" 'any(.[]; .id == $r)' /tmp/projects.json > /dev/null; then
+            echo "::error::Le projet « $REF » n'existe pas sur ce compte Supabase. Corrige SUPABASE_PROJECT_REF avec un identifiant de la liste ci-dessus (la partie xxxx de https://xxxx.supabase.co)."
             exit 1
           fi
-          echo "Projet Supabase trouvé : $(jq -r '.name' /tmp/p.json) ($REF)"
+          st=$(jq -r --arg r "$REF" '.[] | select(.id == $r) | .status' /tmp/projects.json)
+          case "$st" in
+            ACTIVE_HEALTHY|ACTIVE_UNHEALTHY|UNKNOWN) ;;
+            INACTIVE|PAUSED|PAUSING) echo "::error::Le projet Supabase est en pause ($st). Supabase › ton projet › Restore project, puis relance."; exit 1 ;;
+            *) echo "::warning::État du projet Supabase : $st (s'il est en cours de création, attends 2 minutes puis relance)." ;;
+          esac
+          echo "REF=$REF" >> "$GITHUB_ENV"
+          echo "Projet Supabase : $(jq -r --arg r "$REF" '.[] | select(.id == $r) | .name' /tmp/projects.json) ($REF)"
 
       - name: 2. Créer ou mettre à jour la base de données
         run: |
