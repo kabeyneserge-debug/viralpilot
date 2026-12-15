@@ -42,13 +42,25 @@ jobs:
         run: |
           yn () { [ "$1" = "true" ] && echo "oui" || echo "NON"; }
           echo "::notice title=Secrets lus::SUPABASE_ACCESS_TOKEN $([ -n "$SUPABASE_ACCESS_TOKEN" ] && echo oui || echo NON) · identifiant projet $([ -n "$RAW_REF" ] && echo oui || echo 'NON (recherche auto)') · ANTHROPIC_API_KEY $(yn "$HAS_ANTHROPIC") · ADMIN_EMAIL $(yn "$HAS_ADMIN") · ARK $(yn "$HAS_ARK") · KLING $(yn "$HAS_KLING") · RUNWAY $(yn "$HAS_RUNWAY") · GEMINI $(yn "$HAS_GEMINI") · ELEVENLABS $(yn "$HAS_ELEVEN")"
+          # Enlève les espaces ou retours à la ligne collés par erreur avec le jeton
+          SUPABASE_ACCESS_TOKEN=$(printf '%s' "$SUPABASE_ACCESS_TOKEN" | tr -d '[:space:]')
+          echo "::add-mask::$SUPABASE_ACCESS_TOKEN"
+          echo "SUPABASE_ACCESS_TOKEN=$SUPABASE_ACCESS_TOKEN" >> "$GITHUB_ENV"
+          case "$SUPABASE_ACCESS_TOKEN" in
+            sbp_*) kind="jeton d'accès Supabase (bon format)" ;;
+            eyJ*) kind="clé de PROJET (anon ou service_role), pas un jeton d'accès" ;;
+            sb_publishable_*|sb_secret_*) kind="clé API de PROJET (publishable ou secret), pas un jeton d'accès" ;;
+            "") kind="vide" ;;
+            *) kind="format inconnu (un jeton d'accès commence par sbp_)" ;;
+          esac
+          echo "::notice title=SUPABASE_ACCESS_TOKEN::Type détecté : $kind"
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
             echo "::error::Secret SUPABASE_ACCESS_TOKEN introuvable. Nom exact attendu : SUPABASE_ACCESS_TOKEN (Settings › Secrets and variables › Actions › onglet Secrets)."
             exit 1
           fi
           code=$(curl -s -o /tmp/projects.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$API/projects")
           if [ "$code" != "200" ]; then
-            echo "::error::Supabase refuse le jeton SUPABASE_ACCESS_TOKEN (code $code). Crée un nouveau jeton : supabase.com › photo de profil › Account preferences › Access Tokens › Generate new token, puis remplace le secret."
+            echo "::error::Supabase refuse SUPABASE_ACCESS_TOKEN (code $code ; type détecté : $kind). Il faut un JETON D'ACCÈS qui commence par sbp_. Crée-le : supabase.com › photo de profil › Account preferences › Access Tokens › Generate new token, puis remplace le secret."
             exit 1
           fi
           echo "::notice title=Projets Supabase du compte::$(jq -r 'map(.name + " (" + .id + ", " + .status + ")") | join(" · ")' /tmp/projects.json)"
@@ -104,7 +116,7 @@ jobs:
           echo "CRON_SECRET=$CRON_SECRET" >> "$GITHUB_ENV"
           payload='[]'
           for k in ANTHROPIC_API_KEY ARK_API_KEY KLING_API_KEY KLING_ACCESS_KEY KLING_SECRET_KEY RUNWAY_API_KEY GEMINI_API_KEY ELEVENLABS_API_KEY CRON_SECRET; do
-            v="${!k}"
+            v=$(printf '%s' "${!k}" | tr -d '[:space:]')
             if [ -n "$v" ]; then
               payload=$(jq -c --arg n "$k" --arg v "$v" '. + [{name:$n, value:$v}]' <<< "$payload")
               echo "| $k | ✅ enregistrée |" >> /tmp/keys.md
