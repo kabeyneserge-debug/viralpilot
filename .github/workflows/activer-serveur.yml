@@ -30,6 +30,72 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: 0. Tester chaque clé (rien n'est enregistré ni affiché)
+        env:
+          K_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY }}
+          K_ARK: ${{ secrets.ARK_API_KEY }}
+          K_KLING_AK: ${{ secrets.KLING_ACCESS_KEY }}
+          K_KLING_SK: ${{ secrets.KLING_SECRET_KEY }}
+          K_KLING_API: ${{ secrets.KLING_API_KEY }}
+          K_RUNWAY: ${{ secrets.RUNWAY_API_KEY }}
+          K_GEMINI: ${{ secrets.GEMINI_API_KEY }}
+          K_ELEVEN: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: |
+          t () { printf '%s' "$1" | tr -d '[:space:]'; }
+          ok () { echo "::notice title=✅ $1::$2"; echo "| $1 | ✅ $2 |" >> /tmp/test.md; }
+          ko () { echo "::warning title=❌ $1::$2"; echo "| $1 | ❌ $2 |" >> /tmp/test.md; }
+          na () { echo "| $1 | — absente |" >> /tmp/test.md; }
+          for v in K_ANTHROPIC K_ARK K_KLING_AK K_KLING_SK K_KLING_API K_RUNWAY K_GEMINI K_ELEVEN; do x=$(t "${!v}"); [ -n "$x" ] && echo "::add-mask::$x"; printf -v "$v" '%s' "$x"; done
+          # Anthropic : clé valable, puis 1 jeton de test pour vérifier le crédit
+          if [ -n "$K_ANTHROPIC" ]; then
+            c=$(curl -s -o /tmp/am.json -w '%{http_code}' https://api.anthropic.com/v1/models -H "x-api-key: $K_ANTHROPIC" -H "anthropic-version: 2023-06-01")
+            if [ "$c" = "200" ]; then
+              m=$(jq -r '[.data[].id | select(test("haiku"))][0] // .data[0].id' /tmp/am.json 2>/dev/null || echo claude-haiku-5-5)
+              c2=$(jq -nc --arg m "$m" '{model:$m,max_tokens:1,messages:[{role:"user",content:"ok"}]}' | curl -s -o /tmp/am2.json -w '%{http_code}' https://api.anthropic.com/v1/messages -H "x-api-key: $K_ANTHROPIC" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" --data-binary @-)
+              if [ "$c2" = "200" ]; then ok ANTHROPIC_API_KEY "acceptée, crédit disponible"
+              elif grep -qiE 'credit|billing|balance' /tmp/am2.json; then ko ANTHROPIC_API_KEY "clé valable mais crédit épuisé : console.anthropic.com › Billing"
+              else ok ANTHROPIC_API_KEY "acceptée (test de crédit : code $c2)"; fi
+            else ko ANTHROPIC_API_KEY "refusée (code $c) : recrée-la sur console.anthropic.com › API Keys"; fi
+          else na ANTHROPIC_API_KEY; fi
+          # Google (Gemini / Omni)
+          if [ -n "$K_GEMINI" ]; then
+            c=$(curl -s -o /dev/null -w '%{http_code}' "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1" -H "x-goog-api-key: $K_GEMINI")
+            [ "$c" = "200" ] && ok GEMINI_API_KEY "acceptée" || ko GEMINI_API_KEY "refusée (code $c) : aistudio.google.com › Get API key"
+          else na GEMINI_API_KEY; fi
+          # ElevenLabs
+          if [ -n "$K_ELEVEN" ]; then
+            c=$(curl -s -o /dev/null -w '%{http_code}' https://api.elevenlabs.io/v1/user -H "xi-api-key: $K_ELEVEN")
+            [ "$c" = "200" ] && ok ELEVENLABS_API_KEY "acceptée" || ko ELEVENLABS_API_KEY "refusée (code $c) : elevenlabs.io › Profile › API Keys"
+          else na ELEVENLABS_API_KEY; fi
+          # Runway
+          if [ -n "$K_RUNWAY" ]; then
+            c=$(curl -s -o /dev/null -w '%{http_code}' https://api.dev.runwayml.com/v1/organization -H "Authorization: Bearer $K_RUNWAY" -H "X-Runway-Version: 2024-11-06")
+            [ "$c" = "200" ] && ok RUNWAY_API_KEY "acceptée" || ko RUNWAY_API_KEY "refusée (code $c) : dev.runwayml.com › API Keys"
+          else na RUNWAY_API_KEY; fi
+          # BytePlus ModelArk (Seedance)
+          if [ -n "$K_ARK" ]; then
+            c=$(curl -s -o /dev/null -w '%{http_code}' "https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks?page_num=1&page_size=1" -H "Authorization: Bearer $K_ARK")
+            case "$c" in 200) ok ARK_API_KEY "acceptée" ;; 401|403) ko ARK_API_KEY "refusée (code $c) : console BytePlus › ModelArk › API Keys" ;; *) ok ARK_API_KEY "présente (vérification partielle, code $c)" ;; esac
+          else na ARK_API_KEY; fi
+          # Kling : jeton signé avec la paire de clés, ou clé unique
+          if [ -n "$K_KLING_AK" ] && [ -n "$K_KLING_SK" ]; then
+            tok=$(AK="$K_KLING_AK" SK="$K_KLING_SK" python3 -c 'import os,time,json,hmac,hashlib,base64
+          b=lambda d: base64.urlsafe_b64encode(d).rstrip(b"=").decode()
+          h=b(json.dumps({"alg":"HS256","typ":"JWT"}).encode()); n=int(time.time())
+          p=b(json.dumps({"iss":os.environ["AK"],"exp":n+1800,"nbf":n-5}).encode())
+          print(h+"."+p+"."+b(hmac.new(os.environ["SK"].encode(),(h+"."+p).encode(),hashlib.sha256).digest()))')
+          elif [ -n "$K_KLING_API" ]; then tok="$K_KLING_API"; else tok=""; fi
+          if [ -n "$tok" ]; then
+            echo "::add-mask::$tok"
+            c=$(curl -s -o /tmp/kl.json -w '%{http_code}' "https://api-singapore.klingai.com/v1/videos/text2video?pageNum=1&pageSize=1" -H "Authorization: Bearer $tok")
+            kc=$(jq -r '.code // empty' /tmp/kl.json 2>/dev/null || true)
+            if [ "$c" = "200" ] && { [ "$kc" = "0" ] || [ -z "$kc" ]; }; then ok KLING "clés acceptées"
+            elif [ "$c" = "401" ] || [ "$kc" = "1000" ] || [ "$kc" = "1001" ] || [ "$kc" = "1002" ] || [ "$kc" = "1003" ] || [ "$kc" = "1004" ]; then ko KLING "refusées : vérifie KLING_ACCESS_KEY et KLING_SECRET_KEY (app.klingai.com › API › clés)"
+            else ok KLING "présentes (vérification partielle, code $c/$kc)"; fi
+          elif [ -n "$K_KLING_AK$K_KLING_SK" ]; then ko KLING "il faut les DEUX secrets KLING_ACCESS_KEY et KLING_SECRET_KEY"
+          else na KLING; fi
+          cp /tmp/test.md /tmp/keys_test.md
+
       - name: 1. Vérifier les secrets et trouver le projet Supabase
         env:
           HAS_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY != '' }}
@@ -216,6 +282,14 @@ jobs:
             echo "## ViralPilot : serveur"
             echo ""
             echo "Appli : ${SITE:-(non réglée)}"
+            echo ""
+            echo "### Test de chaque clé"
+            echo ""
+            echo "| Clé | Résultat |"
+            echo "|---|---|"
+            cat /tmp/keys_test.md 2>/dev/null || echo "| (test non lancé) | |"
+            echo ""
+            echo "### Enregistrement sur le serveur"
             echo ""
             echo "| Clé | État |"
             echo "|---|---|"
