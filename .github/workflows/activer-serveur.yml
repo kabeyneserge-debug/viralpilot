@@ -53,14 +53,15 @@ jobs:
               m=$(jq -r '[.data[].id | select(test("haiku"))][0] // .data[0].id' /tmp/am.json 2>/dev/null || echo claude-haiku-5-5)
               c2=$(jq -nc --arg m "$m" '{model:$m,max_tokens:1,messages:[{role:"user",content:"ok"}]}' | curl -s -o /tmp/am2.json -w '%{http_code}' https://api.anthropic.com/v1/messages -H "x-api-key: $K_ANTHROPIC" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" --data-binary @-)
               if [ "$c2" = "200" ]; then ok ANTHROPIC_API_KEY "acceptée, crédit disponible"
-              elif grep -qiE 'credit|billing|balance' /tmp/am2.json; then ko ANTHROPIC_API_KEY "clé valable mais crédit épuisé : console.anthropic.com › Billing"
+              elif grep -qiE 'credit|billing|balance' /tmp/am2.json; then ko ANTHROPIC_API_KEY "clé valable mais crédit épuisé : console.anthropic.com › Billing ($(jq -r '.error.message // empty' /tmp/am2.json 2>/dev/null | head -c 160 || true))"
               else ok ANTHROPIC_API_KEY "acceptée (test de crédit : code $c2)"; fi
             else ko ANTHROPIC_API_KEY "refusée (code $c) : recrée-la sur console.anthropic.com › API Keys"; fi
           else na ANTHROPIC_API_KEY; fi
           # Google (Gemini / Omni)
           if [ -n "$K_GEMINI" ]; then
-            c=$(curl -s -o /dev/null -w '%{http_code}' "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1" -H "x-goog-api-key: $K_GEMINI")
-            [ "$c" = "200" ] && ok GEMINI_API_KEY "acceptée" || ko GEMINI_API_KEY "refusée (code $c) : aistudio.google.com › Get API key"
+            c=$(curl -s -o /tmp/gm.json -w '%{http_code}' "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1" -H "x-goog-api-key: $K_GEMINI")
+            why=$(jq -r '[.error.details[]?.reason][0] // .error.status // empty' /tmp/gm.json 2>/dev/null || true)
+            [ "$c" = "200" ] && ok GEMINI_API_KEY "acceptée" || ko GEMINI_API_KEY "refusée (code $c ${why}) : aistudio.google.com › Get API key"
           else na GEMINI_API_KEY; fi
           # ElevenLabs
           if [ -n "$K_ELEVEN" ]; then
@@ -90,7 +91,7 @@ jobs:
             c=$(curl -s -o /tmp/kl.json -w '%{http_code}' "https://api-singapore.klingai.com/v1/videos/text2video?pageNum=1&pageSize=1" -H "Authorization: Bearer $tok")
             kc=$(jq -r '.code // empty' /tmp/kl.json 2>/dev/null || true)
             if [ "$c" = "200" ] && { [ "$kc" = "0" ] || [ -z "$kc" ]; }; then ok KLING "clés acceptées"
-            elif [ "$c" = "401" ] || [ "$kc" = "1000" ] || [ "$kc" = "1001" ] || [ "$kc" = "1002" ] || [ "$kc" = "1003" ] || [ "$kc" = "1004" ]; then ko KLING "refusées : vérifie KLING_ACCESS_KEY et KLING_SECRET_KEY (app.klingai.com › API › clés)"
+            elif [ "$c" = "401" ] || [ "$kc" = "1000" ] || [ "$kc" = "1001" ] || [ "$kc" = "1002" ] || [ "$kc" = "1003" ] || [ "$kc" = "1004" ]; then ko KLING "refusées (code $c/$kc $(jq -r '.message // empty' /tmp/kl.json 2>/dev/null | head -c 120 || true)) : vérifie KLING_ACCESS_KEY et KLING_SECRET_KEY (app.klingai.com › API › clés)"
             else ok KLING "présentes (vérification partielle, code $c/$kc)"; fi
           elif [ -n "$K_KLING_AK$K_KLING_SK" ]; then ko KLING "il faut les DEUX secrets KLING_ACCESS_KEY et KLING_SECRET_KEY"
           else na KLING; fi
@@ -210,7 +211,7 @@ jobs:
           version: latest
 
       - name: 4. Déployer les fonctions (IA, rendu vidéo, veille)
-        run: supabase functions deploy --project-ref "$REF" --no-verify-jwt
+        run: supabase functions deploy --project-ref "$REF" --no-verify-jwt --yes
 
       - name: 5. Régler les comptes (adresse de l'appli, inscription immédiate)
         run: |
