@@ -188,11 +188,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
-          CRON_SECRET=$(openssl rand -hex 24)
-          echo "::add-mask::$CRON_SECRET"
-          echo "CRON_SECRET=$CRON_SECRET" >> "$GITHUB_ENV"
           payload='[]'
-          for k in ANTHROPIC_API_KEY ARK_API_KEY KLING_API_KEY KLING_ACCESS_KEY KLING_SECRET_KEY RUNWAY_API_KEY GEMINI_API_KEY ELEVENLABS_API_KEY CRON_SECRET; do
+          for k in ANTHROPIC_API_KEY ARK_API_KEY KLING_API_KEY KLING_ACCESS_KEY KLING_SECRET_KEY RUNWAY_API_KEY GEMINI_API_KEY ELEVENLABS_API_KEY; do
             v=$(printf '%s' "${!k}" | tr -d '[:space:]')
             if [ -n "$v" ]; then
               payload=$(jq -c --arg n "$k" --arg v "$v" '. + [{name:$n, value:$v}]' <<< "$payload")
@@ -208,12 +205,13 @@ jobs:
             echo "::warning::ANTHROPIC_API_KEY absente : la génération de texte (scénarios, prompts, idées) affichera « clé manquante » dans l'appli."
           fi
 
-      - uses: supabase/setup-cli@v1
+      - uses: actions/setup-node@v5
         with:
-          version: latest
+          node-version: 22
 
+      # L'outil Supabase est pris sur npm (pas de limite de requêtes GitHub comme avec setup-cli)
       - name: 4. Déployer les fonctions (IA, rendu vidéo, veille)
-        run: supabase functions deploy --project-ref "$REF" --no-verify-jwt --yes
+        run: npx --yes supabase@latest functions deploy --project-ref "$REF" --no-verify-jwt --yes
 
       - name: 5. Régler les comptes (adresse de l'appli, inscription immédiate)
         run: |
