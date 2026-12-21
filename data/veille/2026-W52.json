@@ -1,0 +1,413 @@
+{
+ "week": "2026-W52",
+ "trends": [
+  {
+   "id": "2026-W52-01",
+   "data": {
+    "created": 1797840965487,
+    "format": "Plan calme de quelques secondes ou carrousel, avec la liste écrite à l’écran des habitudes que l’on abandonne avant le Nouvel An.",
+    "hook": "5 choses que je n’emmène pas en 2027 (la 3e va fâcher).",
+    "idea": "Fais lire ta liste par ton influenceur IA en voix off sur un fond instrumental original, puis décline-la en carrousel et en Story sondage.",
+    "platform": "Instagram Reels",
+    "source": "New Engen",
+    "tags": [
+     "nouvel an",
+     "liste",
+     "engagement"
+    ],
+    "title": "Ce que je laisse derrière moi en 2026",
+    "week": "2026-W52",
+    "why": "Le format décolle avec le passage à la nouvelle année : chacun se reconnaît dans la liste et ajoute la sienne en commentaire."
+   }
+  },
+  {
+   "id": "2026-W52-02",
+   "data": {
+    "created": 1797840964487,
+    "format": "Une question à l’écran, puis des plans très courts où chaque réponse est une « langue » inattendue qui décrit ta personnalité ou ton métier.",
+    "hook": "Je parle 4 langues : français, sarcasme, tableur et silence gênant.",
+    "idea": "Tourne-le avec un influenceur IA multilingue en français, anglais, chinois et arabe, avec un son club original plutôt que le titre sous licence.",
+    "platform": "Instagram Reels",
+    "source": "Later",
+    "tags": [
+     "personnalité",
+     "multilingue",
+     "humour"
+    ],
+    "title": "« Tu parles quelles langues ? »",
+    "week": "2026-W52",
+    "why": "Facile à tourner et très personnel, il montre un caractère en quelques secondes et donne envie de répondre avec ses propres « langues »."
+   }
+  },
+  {
+   "id": "2026-W52-03",
+   "data": {
+    "created": 1797840963487,
+    "format": "Série verticale à épisodes de moins de deux minutes, produite avec l’IA, avec personnages récurrents et fin suspendue à chaque épisode.",
+    "hook": "Épisode 1 : elle signe le contrat… sans voir le nom écrit au dos.",
+    "idea": "Écris une bible de saison, verrouille l’apparence de tes personnages, puis publie trois épisodes d’affilée pour tester romance, suspense ou fantastique.",
+    "platform": "Multi-plateforme",
+    "source": "GlobeNewswire et TheWrap",
+    "tags": [
+     "short drama",
+     "série",
+     "IA"
+    ],
+    "title": "Short dramas créés avec l’IA, pensés en saisons",
+    "week": "2026-W52",
+    "why": "Les grandes applis de short drama misent massivement sur les productions IA et Vigloo vient d’ouvrir, le 15 décembre, un espace dédié aux créateurs IA indépendants."
+   }
+  },
+  {
+   "id": "2026-W52-04",
+   "data": {
+    "created": 1797840962487,
+    "format": "Gros plan sur le visage : trois messages s’affichent tour à tour et il faut les jouer uniquement avec le regard.",
+    "hook": "Devine ce que je pense… je n’ai le droit d’utiliser que mes yeux.",
+    "idea": "Demande à ton personnage IA de jouer trois émotions en très gros plan, puis réutilise le meilleur plan comme ouverture d’un short drama.",
+    "platform": "TikTok",
+    "source": "Virlo",
+    "tags": [
+     "acting",
+     "émotion",
+     "défi"
+    ],
+    "title": "Tout dire avec les yeux",
+    "week": "2026-W52",
+    "why": "Classé parmi les formats nouveaux de la semaine, il repose sur un jeu de devinette qui retient jusqu’au dernier regard et se comprend sans traduction."
+   }
+  },
+  {
+   "id": "2026-W52-05",
+   "data": {
+    "created": 1797840961487,
+    "format": "On lance une peluche, elle retombe n’importe comment et tout le groupe se fige aussitôt dans la même position.",
+    "hook": "La peluche décide de la pose. Nous, on obéit.",
+    "idea": "Fais jouer Shanys et Raphaël en animation, ou une équipe d’avatars au bureau, avec une musique mambo originale au lieu du tube sous licence.",
+    "platform": "Multi-plateforme",
+    "source": "New Engen",
+    "tags": [
+     "défi",
+     "famille",
+     "humour"
+    ],
+    "title": "Copie la pose de la peluche",
+    "week": "2026-W52",
+    "why": "Prêt en une minute, sans parole, et chaque atterrissage crée une surprise qui pousse à regarder la manche suivante."
+   }
+  },
+  {
+   "id": "2026-W52-06",
+   "data": {
+    "created": 1797840960487,
+    "format": "Réaction euphorique face caméra pendant que le texte à l’écran présente une dépense ou un client sans négociation comme la meilleure nouvelle du monde.",
+    "hook": "Le client n’a pas demandé de remise. Je répète : il n’a PAS demandé de remise.",
+    "idea": "Écris trois variantes pour ton métier ou ta boutique et teste-les en A/B avec une réplique originale jouée par ton avatar, sans reprendre l’audio télé.",
+    "platform": "TikTok",
+    "source": "New Engen",
+    "tags": [
+     "humour",
+     "pub",
+     "indépendants"
+    ],
+    "title": "« Il veut payer plein tarif ! »",
+    "week": "2026-W52",
+    "why": "L’humour vient du renversement, une situation chère racontée comme une victoire, et parle autant aux indépendants qu’aux boutiques."
+   }
+  },
+  {
+   "id": "2026-W52-07",
+   "data": {
+    "created": 1797840959487,
+    "format": "Montage de vrais moments de travail, d’essais ratés et de reprises, porté par une voix off courte sur la période où rien ne marche encore.",
+    "hook": "Personne ne filme cette partie-là. Moi, si.",
+    "idea": "Raconte un échec réel de ton année avec une voix off posée et une musique originale qui monte, puis découpe-la en extrait de podcast.",
+    "platform": "Instagram Reels",
+    "source": "Later",
+    "tags": [
+     "motivation",
+     "coulisses",
+     "voix off"
+    ],
+    "title": "Le milieu difficile, sans filtre",
+    "week": "2026-W52",
+    "why": "Relevé le 18 décembre, le format motive sans donner de leçon, ce qui tranche avec les bilans trop parfaits de fin d’année."
+   }
+  },
+  {
+   "id": "2026-W52-08",
+   "data": {
+    "created": 1797840958487,
+    "format": "Trois plans lents : une boisson chaude versée en gros plan, l’installation sous un plaid, puis une vue du dessus de la table.",
+    "hook": "Le seul rendez-vous de ma soirée : ce plaid.",
+    "idea": "Génère un décor cocon avec ton produit posé dans la scène et compose un swing de Noël original, utilisable par un compte professionnel.",
+    "platform": "Instagram Reels",
+    "source": "Tengi et SocialPilot",
+    "tags": [
+     "ambiance",
+     "son",
+     "décor"
+    ],
+    "title": "Cocon d’hiver sur swing doux",
+    "week": "2026-W52",
+    "why": "Les sons jazzy et feutrés d’hiver progressent sur les Reels et accompagnent recettes, décoration et moments calmes."
+   }
+  },
+  {
+   "id": "2026-W52-09",
+   "data": {
+    "created": 1797840957487,
+    "format": "Story verticale qui présente tes données de profil ou tes moments de l’année comme les lignes d’un ticket de caisse.",
+    "hook": "Total de mon année 2026 : beaucoup de café, zéro regret.",
+    "idea": "Sans attendre l’effet, recrée ton propre ticket avec tes vraies données, anime l’impression ligne par ligne et termine par un sticker question.",
+    "platform": "Instagram Reels",
+    "source": "SocialBee et Geekout",
+    "tags": [
+     "story",
+     "bilan",
+     "design"
+    ],
+    "title": "Story « ticket de caisse » de ton année",
+    "week": "2026-W52",
+    "why": "Instagram teste un effet Story qui transforme les données du profil en ticket partageable, un visuel lisible d’un coup d’œil et amusant à comparer."
+   }
+  },
+  {
+   "id": "2026-W52-10",
+   "data": {
+    "created": 1797840956487,
+    "format": "Une seule question, une réponse directe, puis un test filmé qui montre le résultat avant la conclusion.",
+    "hook": "On me dit que ça ne marche pas. Je teste devant toi.",
+    "idea": "Choisis une question reçue en commentaire, demande le script en mode Éducatif et réserve le plan central à une démonstration réelle.",
+    "platform": "YouTube Shorts",
+    "source": "Mean CEO Blog",
+    "tags": [
+     "éducatif",
+     "test",
+     "preuve"
+    ],
+    "title": "Explication express avec preuve à l’image",
+    "week": "2026-W52",
+    "why": "Les explications rapides et les tests visibles font partie des formats Shorts mis en avant en décembre, car ils répondent à une vraie question et inspirent confiance."
+   }
+  }
+ ],
+ "promptlib": [
+  {
+   "id": "2026-W52-01",
+   "data": {
+    "created": 1797840965487,
+    "domain": "kids",
+    "tags": [
+     "shanys et raphaël",
+     "défi",
+     "animation"
+    ],
+    "text": "[LOCK PERSONNAGE 1] Shanys, an 8-year-old mixed-race cartoon girl with big curly brown hair, sage-green adventure vest over a coral t-shirt, cargo shorts and sneakers, and [LOCK PERSONNAGE 2] Raphaël, a 7-year-old cartoon boy with tousled chestnut hair, light freckles, yellow t-shirt, blue shorts and a small red backpack. Vertical 9:16, 12 seconds, stylized 3D family animation. In [DÉCOR, E.G. A COLORFUL LIVING ROOM WITH A SOFT RUG], they gently toss a plush [ANIMAL EN PELUCHE] into the air; it lands on the rug in a silly pose, they look at each other, then both freeze in exactly the same pose and burst out laughing. Static wide shot for the toss, quick push-in on the plush, then a medium two-shot on the matching pose. Bright warm daylight, soft shadows, rounded shapes, playful bouncy timing, consistent character design, wholesome and safe mood, no text, no logo.",
+    "title": "Shanys, Raphaël et la peluche qui commande",
+    "trend": "Copie la pose de la peluche",
+    "type": "Vidéo",
+    "usage": "Tendance : copier la pose de la peluche. Garde les blocs d’identité mot pour mot d’une vidéo à l’autre et ajoute un petit mambo original au montage.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-02",
+   "data": {
+    "created": 1797840964487,
+    "domain": "kids",
+    "tags": [
+     "shanys et raphaël",
+     "éducatif",
+     "série"
+    ],
+    "text": "Tu es scénariste jeunesse. Écris un mini-épisode animé vertical de 45 secondes avec Shanys (8 ans, métisse, curieuse et débrouillarde) et Raphaël (7 ans, enthousiaste et drôle). Ils se posent une question simple : [QUESTION D’ENFANT, EX. POURQUOI LA GLACE FLOTTE ?] dans [DÉCOR]. Structure : 1) la question posée en 3 secondes, 2) l’idée fausse et rigolote de Raphaël, 3) un petit test sans danger, réalisé avec [ADULTE DE CONFIANCE], 4) la réponse expliquée en une phrase qu’un enfant de 6 ans comprend, 5) une chute drôle et une question pour l’épisode suivant. Donne pour chaque plan : l’image, l’action, le dialogue (8 mots maximum par réplique) et le bruitage. Ton bienveillant, entraide, aucune moquerie, aucune manipulation risquée. Vérifie l’exactitude de l’explication et signale-moi tout point dont tu n’es pas certain.",
+    "title": "Mini-épisode : la question du jour en 45 secondes",
+    "trend": "Explication express avec preuve à l’image",
+    "type": "IA",
+    "usage": "Tendance : explication express avec preuve à l’image. Change la question chaque semaine pour créer un rendez-vous éducatif.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-03",
+   "data": {
+    "created": 1797840963487,
+    "domain": "adulte",
+    "tags": [
+     "short drama",
+     "émotion",
+     "gros plan"
+    ],
+    "text": "[LOCK PERSONNAGE], an adult character, sits by a rain-streaked window in [DÉCOR, E.G. A QUIET NIGHT TRAIN]. Vertical 9:16, 10 seconds. Without speaking, the character expresses three emotions using only the eyes: first [ÉMOTION 1, E.G. HOPE], then [ÉMOTION 2, E.G. DOUBT], then [ÉMOTION 3, E.G. SUDDEN RECOGNITION] as someone off-screen comes closer. Mouth closed, minimal head movement, subtle blinks and natural micro-expressions. Extreme close-up on the eyes, very slow dolly-in, shallow depth of field, a passing light sweeps across the face at each emotional change. Cool blue ambience with one warm key light, cinematic short-drama look, natural skin texture, photorealistic, no text.",
+    "title": "Gros plan : trois émotions, zéro mot",
+    "trend": "Tout dire avec les yeux",
+    "type": "Vidéo",
+    "usage": "Tendance : tout dire avec les yeux. Ajoute les trois messages en texte au montage, ou garde le plan muet comme ouverture d’épisode.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-04",
+   "data": {
+    "created": 1797840962487,
+    "domain": "adulte",
+    "tags": [
+     "short drama",
+     "série",
+     "scénario"
+    ],
+    "text": "Tu es showrunner de séries verticales pour adultes. Crée la saison 1 d’un short drama produit avec l’IA. Genre : [ROMANCE, SUSPENSE, FANTASTIQUE OU COMÉDIE GRINÇANTE]. Point de départ : [PRÉMISSE EN UNE PHRASE]. Lieu principal : [DÉCOR FACILE À RÉUTILISER]. Livre : 1) le concept en deux phrases et la promesse faite au spectateur, 2) trois personnages adultes avec désir, secret et bloc d’identité visuelle à recopier mot pour mot dans chaque prompt vidéo, 3) un tableau de 10 épisodes de 90 secondes avec accroche d’ouverture, retournement et fin suspendue, 4) le script complet de l’épisode 1 en 8 plans, avec dialogues courts et indications de jeu, 5) les trois décors à générer une seule fois. Contraintes : personnages et noms inventés, histoire originale, tension émotionnelle sans scène explicite ni violence graphique, relations consenties entre adultes.",
+    "title": "Bible de saison pour short drama IA",
+    "trend": "Short dramas créés avec l’IA, pensés en saisons",
+    "type": "IA",
+    "usage": "Tendance : short dramas créés avec l’IA et pensés en saisons. Valide les blocs d’identité avant de générer la moindre vidéo.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-05",
+   "data": {
+    "created": 1797840961487,
+    "domain": "pub",
+    "tags": [
+     "a/b test",
+     "humour",
+     "publicité"
+    ],
+    "text": "Tu es concepteur-rédacteur publicitaire. Mon activité : [MÉTIER OU BOUTIQUE]. Mon offre : [PRODUIT OU SERVICE] à [PRIX RÉEL]. Mon client type : [CLIENT]. Écris 3 variantes d’une vidéo verticale de 12 secondes sur l’idée « quelqu’un vient de payer plein tarif et c’est la meilleure nouvelle du monde ». Variante A : point de vue du vendeur euphorique. Variante B : point de vue du client fier de son choix. Variante C : fausse édition spéciale façon journal télévisé. Pour chacune : accroche des 2 premières secondes, 4 plans, texte à l’écran (6 mots maximum), réplique originale, raison concrète qui justifie le prix à partir de [PREUVES RÉELLES : MATIÈRE, GARANTIE, SAVOIR-FAIRE], appel à l’action. Termine par l’élément unique à tester entre A, B et C et l’indicateur à surveiller. N’invente aucun avis client, aucune statistique ni aucune promotion, et ne te moque jamais des personnes qui ont un petit budget.",
+    "title": "Pub « plein tarif » en 3 variantes A/B",
+    "trend": "« Il veut payer plein tarif ! »",
+    "type": "IA",
+    "usage": "Tendance : « Il veut payer plein tarif ! ». Fais jouer la réplique par ton avatar au lieu de reprendre l’audio d’origine.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-06",
+   "data": {
+    "created": 1797840960487,
+    "domain": "pub",
+    "tags": [
+     "produit",
+     "ambiance",
+     "hiver"
+    ],
+    "text": "Vertical 9:16, 8 seconds, product commercial with no person visible. [PRODUIT] rests on a wooden tray beside a steaming mug and a folded knitted blanket, in [DÉCOR, E.G. A COZY LIVING ROOM ON A SNOWY EVENING]. Shot 1: macro of the steam curling up and drifting past the product. Shot 2: slow lateral slider move revealing the full product, its material and its finish in [COULEUR DU PRODUIT]. Shot 3: gentle overhead shot of the whole tray, with clean empty space at the top of the frame for a title. Warm candlelight as key light, soft blue window light in the background, creamy bokeh, slow and calm rhythm, premium lifestyle commercial, realistic textures, accurate product shape, no on-screen text, no extra logo.",
+    "title": "Produit dans un cocon d’hiver",
+    "trend": "Cocon d’hiver sur swing doux",
+    "type": "Vidéo",
+    "usage": "Tendance : cocon d’hiver sur swing doux. Pars d’une vraie photo de ton produit en image de référence et ajoute une musique originale.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-07",
+   "data": {
+    "created": 1797840959487,
+    "domain": "podcast",
+    "tags": [
+     "motivation",
+     "podcast",
+     "storytelling"
+    ],
+    "text": "Tu es auteur de podcasts et de vidéos de motivation sincères. Voici mon histoire vraie : projet [PROJET], moment où j’ai failli arrêter [MOMENT], ce qui n’a pas marché [ÉCHEC], ce que j’ai changé [DÉCISION], où j’en suis aujourd’hui [SITUATION RÉELLE]. Écris : 1) une voix off de 40 secondes à la première personne, phrases courtes, pauses indiquées, sans formule toute faite ni leçon de morale, 2) une liste de 8 plans simples à filmer au téléphone, dont au moins 3 moments ratés ou ordinaires, 3) la courbe musicale (départ sobre, montée, silence avant la dernière phrase), 4) trois phrases d’ouverture au choix, 5) une version face caméra de 90 secondes pour un épisode de podcast, avec une question à poser aux auditeurs. N’ajoute aucun fait, chiffre ou réussite que je n’ai pas donné.",
+    "title": "Voix off : le milieu difficile de mon projet",
+    "trend": "Le milieu difficile, sans filtre",
+    "type": "IA",
+    "usage": "Tendance : le milieu difficile, sans filtre. Enregistre d’abord avec ta propre voix : les hésitations rendent le récit crédible.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-08",
+   "data": {
+    "created": 1797840958487,
+    "domain": "film",
+    "tags": [
+     "court-métrage",
+     "neige",
+     "ambiance"
+    ],
+    "text": "[LOCK PERSONNAGE], an adult character in a thick wool sweater, stands alone in [DÉCOR, E.G. A SMALL MOUNTAIN KITCHEN AT DUSK]. Vertical 9:16, 15 seconds, one continuous cinematic scene. The character pours a hot drink into a chipped mug, notices a faint white glow on the wall, walks to the window and wipes the fogged glass with a sleeve: the first snow is falling over [PAYSAGE, E.G. QUIET ROOFTOPS]. A slow, tender smile, then the character sets a second mug on the windowsill, as if waiting for someone. Slow tracking shot following the hands, then a rack focus from the glass to the snow, ending on a silhouette against the window. Warm tungsten interior against cold blue exterior, soft film grain, 35mm look, delicate realistic snow, quiet emotional mood, no dialogue, no text.",
+    "title": "Court-métrage : la première neige",
+    "trend": "Cocon d’hiver sur swing doux",
+    "type": "Vidéo",
+    "usage": "Tendance : cocon d’hiver sur swing doux. La seconde tasse laisse une question ouverte, idéale pour enchaîner sur un deuxième court.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-09",
+   "data": {
+    "created": 1797840957487,
+    "domain": "hook",
+    "tags": [
+     "accroche",
+     "nouvel an",
+     "liste"
+    ],
+    "text": "Tu es spécialiste des accroches de vidéos courtes. Ma niche : [NICHE]. Mon audience : [AUDIENCE]. Mon ton : [DRÔLE, CASH, DOUX OU EXPERT]. Écris 10 accroches sur le thème « ce que je laisse derrière moi en 2026 », de 12 mots maximum chacune : 3 drôles, 3 à contre-courant, 2 émouvantes, 2 qui ouvrent une question. Pour chacune, précise le premier plan à filmer, le texte à l’écran et la raison pour laquelle on reste jusqu’à la fin. Choisis ensuite les 3 meilleures et développe-les en liste de 5 points concrets, avec une chute au dernier point et une question finale qui appelle un commentaire. Parle d’habitudes, jamais de personnes à rabaisser. Aucun chiffre ni témoignage inventé.",
+    "title": "10 accroches « ce que je laisse en 2026 »",
+    "trend": "Ce que je laisse derrière moi en 2026",
+    "type": "IA",
+    "usage": "Tendance : ce que je laisse derrière moi en 2026. À publier entre Noël et les premiers jours de janvier.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-10",
+   "data": {
+    "created": 1797840956487,
+    "domain": "story",
+    "tags": [
+     "story",
+     "bilan",
+     "interactif"
+    ],
+    "text": "Tu es directeur artistique spécialisé en Stories. Transforme mon année en ticket de caisse animé sur 4 écrans verticaux. Mes données réelles : [LISTE DE MES MOMENTS, PROJETS, HABITUDES OU CHIFFRES VÉRIFIÉS]. Mon univers visuel : [COULEURS ET STYLE]. Écran 1 : le haut du ticket avec [NOM DE MON COMPTE], la date et une phrase d’ouverture. Écran 2 : 6 lignes « article + quantité » drôles ou touchantes. Écran 3 : les remises (ce que j’ai arrêté) et les suppléments (ce qui m’a surpris). Écran 4 : le total en une phrase, puis un sticker question ou sondage. Pour chaque écran, donne le texte exact, la mise en page, l’animation d’impression ligne par ligne, le bruitage et l’emplacement du sticker, en gardant le haut et le bas de l’écran libres. N’invente aucune donnée : s’il en manque une, pose-moi la question.",
+    "title": "Story « ticket de caisse » en 4 écrans",
+    "trend": "Story « ticket de caisse » de ton année",
+    "type": "IA",
+    "usage": "Tendance : Story « ticket de caisse » de ton année. Propose un ticket vierge en dernier écran pour que tes abonnés remplissent le leur.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-11",
+   "data": {
+    "created": 1797840955487,
+    "domain": "edu",
+    "tags": [
+     "éducatif",
+     "démonstration",
+     "shorts"
+    ],
+    "text": "Tu es vulgarisateur. Sujet : [SUJET]. Question exacte de mon audience : [QUESTION]. Mon niveau d’expertise : [EXPERTISE]. Écris une vidéo verticale de 35 secondes qui répond à cette seule question. Déroulé : 1) la question telle qu’on me la pose, en 2 secondes, 2) la réponse directe en une phrase, sans suspense artificiel, 3) un test ou une démonstration que je peux filmer avec [MATÉRIEL DISPONIBLE], 4) ce que l’on voit et pourquoi, avec une comparaison du quotidien, 5) la limite ou l’exception à connaître, 6) une phrase à retenir qui donne envie d’enregistrer la vidéo. Fournis la voix off, les plans, les textes à l’écran et un commentaire épinglé qui invite à poser la prochaine question. Si le test peut échouer, prévois une fin honnête. Ne cite ni étude ni chiffre sans source que je peux vérifier, et signale ce que je dois contrôler avant de publier.",
+    "title": "Explication express avec test filmé",
+    "trend": "Explication express avec preuve à l’image",
+    "type": "IA",
+    "usage": "Tendance : explication express avec preuve à l’image. Pars d’un vrai commentaire reçu et affiche-le dans les premières secondes.",
+    "week": "2026-W52"
+   }
+  },
+  {
+   "id": "2026-W52-12",
+   "data": {
+    "created": 1797840954487,
+    "domain": "infl",
+    "tags": [
+     "multilingue",
+     "influenceur ia",
+     "humour"
+    ],
+    "text": "Tu es directeur éditorial d’un influenceur IA multilingue. Personnage : [NOM ET PERSONNALITÉ DE L’INFLUENCEUR IA]. Univers : [NICHE]. Écris une vidéo verticale de 15 secondes sur la question « Tu parles quelles langues ? ». L’influenceur répond d’abord par une vraie langue, puis par 4 « langues » imaginaires qui révèlent son caractère, comme [EXEMPLE 1] et [EXEMPLE 2]. Donne pour chaque réponse : un plan de 2 secondes, l’expression du visage, le geste et le texte à l’écran. Adapte ensuite le script en 4 versions : français, anglais, chinois simplifié et arabe standard. N’en fais pas une traduction mot à mot : remplace chaque blague par un équivalent naturel et respectueux dans la culture visée, avec la prononciation en alphabet latin pour le chinois et l’arabe, et le sens de lecture de droite à gauche pour l’arabe. Termine par une légende par langue qui indique que le personnage est créé avec l’IA. Aucun cliché sur un pays ou une communauté.",
+    "title": "« Tu parles quelles langues ? » version FR, EN, ZH, AR",
+    "trend": "« Tu parles quelles langues ? »",
+    "type": "IA",
+    "usage": "Tendance : « Tu parles quelles langues ? ». Fais relire les versions chinoise et arabe par un locuteur natif avant de publier.",
+    "week": "2026-W52"
+   }
+  }
+ ]
+}
