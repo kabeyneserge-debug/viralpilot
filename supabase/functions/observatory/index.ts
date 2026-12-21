@@ -1,7 +1,7 @@
 // ViralPilot — fonction serveur « observatory » (veille hebdomadaire automatique)
 // Cherche les tendances de la semaine sur le web avec Claude, puis écrit dans la base :
 //   trends/<semaine>-NN, promptlib/<semaine>-NN et config/observatory. Supprime ce qui a plus de 6 semaines.
-// Secrets requis : ANTHROPIC_API_KEY, CRON_SECRET (mot de passe libre, aussi utilisé dans la planification SQL)
+// Secrets requis : ANTHROPIC_API_KEY. Le jeton de la planification est gardé dans la base (table vp_private, cron_secret).
 // Pour la désactiver « JWT verification » : la protection se fait par l'en-tête x-cron-secret.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -27,11 +27,17 @@ Réponds à la fin UNIQUEMENT avec un objet JSON valide :
 {"trends":[{"title":"","platform":"TikTok|Instagram Reels|YouTube Shorts|Multi-plateforme","format":"","hook":"","why":"","idea":"","tags":[""],"source":""}],"prompts":[{"title":"","domain":"","type":"IA|Vidéo","text":"","usage":"","tags":[""],"trend":""}]}`;
 
 Deno.serve(async (req) => {
-  const secret = Deno.env.get("CRON_SECRET");
-  if (!secret || req.headers.get("x-cron-secret") !== secret) return new Response("forbidden", { status: 403 });
+  // Jeton de la veille : celui gardé dans la base (vp_private.cron_secret) ou, à défaut, le secret CRON_SECRET
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const given = req.headers.get("x-cron-secret") || "";
+  let ok = !!given && given === (Deno.env.get("CRON_SECRET") || "");
+  if (!ok && given) {
+    const { data } = await db.from("vp_private").select("v").eq("k", "cron_secret").maybeSingle();
+    ok = !!data?.v && data.v === given;
+  }
+  if (!ok) return new Response("forbidden", { status: 403 });
   const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
   if (!apiKey) return new Response("ANTHROPIC_API_KEY manquante", { status: 500 });
-  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const wk = isoWeek();
 
   // Conversation avec l'outil de recherche web (les longues recherches peuvent nécessiter plusieurs tours : pause_turn)

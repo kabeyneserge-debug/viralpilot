@@ -175,6 +175,7 @@ jobs:
           run_sql supabase/engines.sql
           run_sql supabase/admin.sql
           run_sql supabase/grants.sql
+          run_sql supabase/private.sql
 
       - name: 3. Enregistrer les clés API dans les secrets du serveur
         env:
@@ -245,7 +246,7 @@ jobs:
           sql="create extension if not exists pg_cron with schema pg_catalog;
           create extension if not exists pg_net with schema extensions;
           select cron.unschedule(jobid) from cron.job where jobname = 'viralpilot-veille-hebdo';
-          select cron.schedule('viralpilot-veille-hebdo', '17 4 * * 1', \$cron\$ select net.http_post(url := 'https://$REF.supabase.co/functions/v1/observatory', headers := '{\"Content-Type\":\"application/json\",\"x-cron-secret\":\"$CRON_SECRET\"}'::jsonb, body := '{}'::jsonb, timeout_milliseconds := 150000); \$cron\$);"
+          select cron.schedule('viralpilot-veille-hebdo', '17 4 * * 1', \$cron\$ select net.http_post(url := 'https://$REF.supabase.co/functions/v1/observatory', headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select v from public.vp_private where k = 'cron_secret')), body := '{}'::jsonb, timeout_milliseconds := 150000); \$cron\$);"
           code=$(jq -nc --arg q "$sql" '{query:$q}' | curl -s -o /tmp/cron.out -w '%{http_code}' -X POST "$API/projects/$REF/database/query" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @-)
           case "$code" in 2*) echo "Veille planifiée chaque lundi." ;; *) echo "::warning::Veille non planifiée (code $code)."; exit 1 ;; esac
