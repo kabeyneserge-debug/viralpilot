@@ -26,6 +26,10 @@ La clé API Anthropic n'est **jamais** dans le navigateur : seul le serveur Supa
 
 ---
 
+## Scénarios prêts à tourner
+
+Création › **Scénarios prêts à tourner** : 29 scénarios complets (séries drama, mini-films adultes, mini-séries et mini-films pour enfants, clips musicaux) avec personnages, décors, plans, dialogues, sons, musique et prompts vidéo. **Créer le film** ouvre la production sans connexion ni IA. **Écrire un nouveau scénario** et **Adapter** demandent la génération active.
+
 ## Activer la génération
 
 L'appli est déjà en ligne. Pour que les boutons **Créer**, **Générer**, **Variantes**, l'ID Prompt et le rendu vidéo produisent pour de vrai, branche le serveur une seule fois. Tout se fait depuis GitHub, sans terminal, et les clés ne sont jamais écrites dans le code.
