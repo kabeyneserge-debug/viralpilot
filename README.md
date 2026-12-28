@@ -28,7 +28,7 @@ La clé API Anthropic n'est **jamais** dans le navigateur : seul le serveur Supa
 
 ## Scénarios prêts à tourner
 
-Création › **Scénarios prêts à tourner** : 29 scénarios complets (séries drama, mini-films adultes, mini-séries et mini-films pour enfants, clips musicaux) avec personnages, décors, plans, dialogues, sons, musique et prompts vidéo. **Créer le film** ouvre la production sans connexion ni IA. **Écrire un nouveau scénario** et **Adapter** demandent la génération active.
+Création › **Scénarios prêts à tourner** : 52 scénarios complets de 1 à 3 minutes (séries drama, mini-films, mini-séries, contes du monde, aventures, grands classiques libres de droits, clips musicaux) avec personnages, décors, plans, dialogues, sons, musique et prompts vidéo. **Créer le film** ouvre la production sans connexion ni IA. **Écrire un nouveau scénario** et **Adapter** demandent la génération active.
 
 ## Activer la génération
 
